@@ -24,8 +24,11 @@ import hashlib
 import json
 import math
 import os
+import platform
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -123,6 +126,10 @@ class PlasticityMCPError(RuntimeError):
     """Base error raised when Plasticity MCP communication or execution fails."""
 
 
+class PlasticityUnavailableError(PlasticityMCPError):
+    """The Plasticity endpoint could not be reached."""
+
+
 class PlasticityBusyError(PlasticityMCPError):
     """Raised when Plasticity is busy running another command after retries."""
 
@@ -208,6 +215,52 @@ def validate_and_normalize_mesh(payload: Dict[str, Any]) -> Dict[str, Any]:
             out["bbox_min"] = [0.0, 0.0, 0.0]
             out["bbox_max"] = [0.0, 0.0, 0.0]
     return out
+
+
+def _cegitsu_binary() -> Path:
+    """Find the native engine offline. Only explicit MCP setup may download it."""
+    override = os.environ.get("CEGITSU_BIN") or os.environ.get("CEGITSU_LOCAL_BIN")
+    if override:
+        return Path(override).expanduser().resolve()
+    arch = platform.machine().lower()
+    arch = {"aarch64": "arm64", "amd64": "x86_64", "x64": "x86_64"}.get(arch, arch)
+    if sys.platform == "darwin":
+        root = Path.home() / "Library" / "Caches"
+        system = "darwin"
+    elif sys.platform == "win32":
+        root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        system = "windows"
+    else:
+        root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+        system = "linux"
+    cache = Path(os.environ.get("CEGITSU_CACHE_DIR") or root / "cegitsu").expanduser()
+    tag = os.environ.get("CEGITSU_RELEASE_TAG") or "v0.1.0"
+    exe = "cegitsu.exe" if system == "windows" else "cegitsu"
+    return cache / "bin" / tag / f"{system}-{arch}" / exe
+
+
+def _cegitsu_step_mesh(source: Path) -> Dict[str, Any]:
+    binary = _cegitsu_binary()
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise PlasticityUnavailableError(
+            "Plasticity is unavailable. Set up Cegitsu MCP in Settings > General > Connections on the host to open STEP files."
+        )
+    output = source.with_name("viewer-mesh.json")
+    try:
+        result = subprocess.run(
+            [str(binary), "export-viewer-mesh", "--in", str(source), "--out", str(output)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=90, cwd=source.parent,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Cegitsu timed out while reading the STEP file.") from exc
+    if result.returncode or not output.is_file():
+        raise ValueError("Cegitsu could not convert this STEP file.")
+    mesh = validate_and_normalize_mesh(json.loads(output.read_bytes()))
+    if mesh["format"] != MESH_FORMAT_TAG or not mesh["positions"] or not mesh["indices"]:
+        raise ValueError("Cegitsu returned an empty or unsupported mesh.")
+    return mesh
 
 
 def chain_edge_segments_mm(
@@ -597,8 +650,10 @@ class PlasticityMCPClient:
             with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
                 ctype = resp.headers.get("Content-Type", "application/json")
                 parsed = self._parse_rpc_body(resp.read(), ctype)
-        except urllib.error.URLError as exc:
-            raise PlasticityMCPError(
+        except urllib.error.HTTPError as exc:
+            raise PlasticityMCPError(f"Plasticity MCP returned HTTP {exc.code}") from exc
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
+            raise PlasticityUnavailableError(
                 f"Cannot connect to Plasticity MCP at {self.mcp_url}: {exc}"
             ) from exc
 
@@ -1321,7 +1376,13 @@ class PlasticitySceneAdapter:
         upload_id: str = "",
     ) -> Dict[str, Any]:
         """Fast (~1.3ms idle) live state check; extracts updated visibility/tree or meshes only when changed."""
-        st = self.client.status()
+        try:
+            st = self.client.status()
+        except PlasticityUnavailableError:
+            if not upload_id.startswith("import:"):
+                raise
+            # Continue watching the source file while Plasticity is offline.
+            st = {}
         cur_rev = str(st.get("revision") or "")
         cur_crev = str(st.get("contentRevision") or "")
 
@@ -1552,15 +1613,22 @@ return {
 };
 """
             )
-            reply = self.client.execute_readonly(
-                js_code,
-                description=f"Preview-only import of {safe_name} for viewer",
-            )
+            cegitsu_mesh = None
+            try:
+                reply = self.client.execute_readonly(
+                    js_code,
+                    description=f"Preview-only import of {safe_name} for viewer",
+                )
+                revision = str(self.client.status().get("revision") or "")
+                val = reply.get("value") or {}
+            except PlasticityUnavailableError:
+                if ext not in {".step", ".stp"}:
+                    raise
+                cegitsu_mesh = _cegitsu_step_mesh(tmp_cad)
+                revision = f"cegitsu:{digest}"
+                val = {"bodies": [{"bodyId": 1, "name": effective_title}]}
 
-        st = self.client.status()
-        revision = str(st.get("revision") or "")
         content_revision = f"import:{digest}"
-        val = reply.get("value") or {}
         raw_bodies = val.get("bodies") or []
         entries_meta = val.get("entriesMeta") or []
         imp_groups = val.get("groups") or []
@@ -1575,7 +1643,7 @@ return {
             part_id = f"p{idx + 1}"
             raw_name = str(entry.get("name") or f"Part {idx + 1}").strip()
             em = entries_meta[idx] if idx < len(entries_meta) else {}
-            mesh_dict = convert_raw_body_facet_to_viewer_mesh(
+            mesh_dict = cegitsu_mesh or convert_raw_body_facet_to_viewer_mesh(
                 entry,
                 revision=revision,
                 content_revision=content_revision,
@@ -1611,9 +1679,9 @@ return {
                     "hidden": hidden,
                     "invisible": invisible,
                     "opacity": 1.0,
-                    "fault_count": mesh_dict["fault_count"],
-                    "fault_states": mesh_dict["fault_states"],
-                    "oracle_passed": mesh_dict["oracle_passed"],
+                    "fault_count": mesh_dict.get("fault_count"),
+                    "fault_states": mesh_dict.get("fault_states", []),
+                    "oracle_passed": mesh_dict.get("oracle_passed"),
                     "bbox_min": mesh_dict["bbox_min"],
                     "bbox_max": mesh_dict["bbox_max"],
                 }
@@ -1639,6 +1707,7 @@ return {
             "title": effective_title,
             "version": version_key,
             "document_id": f"import:{digest}",
+            "backend": "cegitsu" if cegitsu_mesh is not None else "plasticity",
             "file_path": source_path or filename,
             "source_path": source_path,
             "opened_at": now_ts,

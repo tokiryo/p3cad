@@ -1,7 +1,11 @@
 import * as NodeOS from "node:os";
 
 import { McpServerConfig, McpServerName } from "@t3tools/contracts/agentTools";
-import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
 import { ServerSettings, type ServerSettingsPatch } from "@t3tools/contracts/settings";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -19,6 +23,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { authenticateMediaRequest } from "../auth/http.ts";
 import * as ServerConfig from "../config.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import { requestUrl } from "../requestUrl.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import {
@@ -51,6 +56,10 @@ const DROPPED_RESPONSE_HEADERS = new Set([
 const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings));
 const decodeMcpServerName = Schema.decodeUnknownSync(McpServerName);
 const decodeMcpServerConfig = Schema.decodeUnknownSync(McpServerConfig);
+const cegitsuKey = decodeMcpServerName("cegitsu");
+// Pin the SDK that verifies the native v0.1.0 release on first use.
+const cegitsuSource =
+  "git+https://github.com/tokiryo/cegitsu@e00182e777770461559aa9e46efa9c31a5a867ef";
 
 const configuredPlasticityMcpUrl = Config.String("P3CAD_PLASTICITY_MCP_URL").pipe(
   Config.withDefault(DEFAULT_PLASTICITY_MCP_URL),
@@ -222,10 +231,67 @@ const getT3ImportStatus = Effect.fn("CadHttpRoutes.getT3ImportStatus")(function*
       mcpServerNames: snapshot.mcpServerNames,
     },
     currentMcpServers: Object.keys(current.mcpServers),
+    cegitsuEnabled: current.mcpServers[cegitsuKey]?.enabled ?? null,
     plasticityMcpUrl,
     viewerMcpUrl: bridgeInfo?.mcpUrl ?? null,
   });
 });
+
+const setupCegitsu = Effect.fn("CadHttpRoutes.setupCegitsu")(
+  function* () {
+    yield* authenticateMediaRequest(AuthSettingsWriteScope);
+    const settings = yield* ServerSettingsService.ServerSettingsService;
+    const current = yield* settings.getSettings;
+    if (current.mcpServers[cegitsuKey]) {
+      return HttpServerResponse.jsonUnsafe({ ok: true });
+    }
+    const runner = yield* ProcessRunner.ProcessRunner;
+    const prepared = yield* Effect.result(
+      runner.run({
+        command: "uvx",
+        args: ["--from", cegitsuSource, "cegitsu", "which"],
+        timeout: "3 minutes",
+        maxOutputBytes: 8192,
+        outputMode: "truncate",
+      }),
+    );
+    if (
+      prepared._tag === "Failure" ||
+      prepared.success.code !== 0 ||
+      !prepared.success.stdout.trim()
+    ) {
+      return HttpServerResponse.jsonUnsafe(
+        { ok: false, error: "cegitsu_setup_failed" },
+        { status: 503 },
+      );
+    }
+    yield* settings.updateSettings(
+      {
+        mcpServers: {
+          [cegitsuKey]: decodeMcpServerConfig({
+            enabled: true,
+            transport: {
+              type: "stdio",
+              command: "uvx",
+              args: ["--from", cegitsuSource, "cegitsu-mcp"],
+            },
+          }),
+        },
+      },
+      (latest) => !latest.mcpServers[cegitsuKey],
+    );
+    return HttpServerResponse.jsonUnsafe({ ok: true });
+  },
+  Effect.catchTags({
+    ServerSettingsError: () =>
+      Effect.succeed(
+        HttpServerResponse.jsonUnsafe(
+          { ok: false, error: "settings_unavailable" },
+          { status: 500 },
+        ),
+      ),
+  }),
+);
 
 const postT3Import = Effect.fn("CadHttpRoutes.postT3Import")(function* () {
   yield* authenticateMediaRequest(AuthOrchestrationOperateScope);
@@ -305,6 +371,9 @@ const postT3Import = Effect.fn("CadHttpRoutes.postT3Import")(function* () {
 });
 
 export const layer = Layer.mergeAll(
+  HttpRouter.add("POST", `${CAD_META_ROUTE_PREFIX}/cegitsu`, setupCegitsu()).pipe(
+    Layer.provide(ProcessRunner.layer),
+  ),
   HttpRouter.add("*", `${CAD_ROUTE_PREFIX}/*`, proxyCadRequest()),
   HttpRouter.add("GET", `${CAD_META_ROUTE_PREFIX}/t3-import`, getT3ImportStatus()),
   HttpRouter.add("POST", `${CAD_META_ROUTE_PREFIX}/t3-import`, postT3Import()),

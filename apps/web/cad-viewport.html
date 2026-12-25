@@ -6842,6 +6842,8 @@
 
       function renderFrame(now) {
         renderRafId = 0;
+        // The iframe can start at zero size. Resize schedules its first drawable frame.
+        if (!canvas.width || !canvas.height) return;
         if (phoneDisplay.matches && phoneFrameLimit) {
           // Keep the pending redraw and carry fractional intervals across display refreshes.
           // Restart after idle instead of rendering a burst of missed frames.

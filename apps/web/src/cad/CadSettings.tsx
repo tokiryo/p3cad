@@ -1,5 +1,5 @@
 import { cadFetch } from "./cadFetch";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
@@ -186,6 +186,7 @@ export interface ImportStatus {
     mcpServerNames: string[];
   };
   currentMcpServers: string[];
+  cegitsuEnabled: boolean | null;
 }
 
 async function readImportStatus(signal?: AbortSignal) {
@@ -194,7 +195,15 @@ async function readImportStatus(signal?: AbortSignal) {
   return (await response.json()) as ImportStatus;
 }
 
-async function updateImportStatus(fromT3: boolean) {
+type ConnectionAction = "plasticity" | "cegitsu" | "import";
+
+async function updateImportStatus(action: ConnectionAction) {
+  if (action === "cegitsu") {
+    const response = await cadFetch("/api/cad-meta/cegitsu", { method: "POST" });
+    if (!response.ok) throw new Error(response.statusText);
+    return readImportStatus();
+  }
+  const fromT3 = action === "import";
   const result = await cadFetch("/api/cad-meta/t3-import", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -340,8 +349,9 @@ export function CadGeneralSettings({
 }) {
   const gt = useGT();
   const canImport = useEnvironmentScope(usePrimaryEnvironmentId(), AuthOrchestrationOperateScope);
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const canSetupCegitsu = useEnvironmentScope(usePrimaryEnvironmentId(), AuthSettingsWriteScope);
+  const [pending, setPending] = useState<ConnectionAction | null>(null);
+  const [failed, setFailed] = useState<"settings" | "cegitsu" | null>(null);
   const [imported, setImported] = useState(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read the local bridge configuration when the settings page opens
@@ -350,22 +360,22 @@ export function CadGeneralSettings({
     void readImportStatus(controller.signal)
       .then(setStatus)
       .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted) setFailed("settings");
       });
     return () => controller.abort();
   }, [setStatus]);
 
-  const update = async (fromT3: boolean) => {
-    setPending(true);
-    setFailed(false);
-    const next = await updateImportStatus(fromT3).catch(() => null);
-    setPending(false);
+  const update = async (action: ConnectionAction) => {
+    setPending(action);
+    setFailed(null);
+    const next = await updateImportStatus(action).catch(() => null);
+    setPending(null);
     if (!next) {
-      setFailed(true);
+      setFailed(action === "cegitsu" ? "cegitsu" : "settings");
       return;
     }
     setStatus(next);
-    if (fromT3) setImported(true);
+    if (action === "import") setImported(true);
   };
   const ready =
     status?.currentMcpServers.includes("plasticity-codemode") &&
@@ -386,9 +396,39 @@ export function CadGeneralSettings({
             ) : (
               <Button
                 size="sm"
-                disabled={!status || pending || !canImport}
-                onClick={() => void update(false)}
+                disabled={!status || pending !== null || !canImport}
+                onClick={() => void update("plasticity")}
               >{gt`Set up`}</Button>
+            )
+          }
+        />
+        <SettingsRow
+          title={gt`Cegitsu MCP`}
+          description={
+            status?.cegitsuEnabled != null ? undefined : failed === "cegitsu" ? (
+              <span role="alert" className="text-destructive">
+                {gt`Setup failed. Check that uvx is installed and GitHub is reachable.`}
+              </span>
+            ) : (
+              gt`Open STEP files without Plasticity. Setup downloads Cegitsu using uvx.`
+            )
+          }
+          control={
+            !status ? null : status.cegitsuEnabled ? (
+              <span className="flex items-center gap-1.5 text-sm text-info-foreground">
+                <CheckIcon className="size-4" />
+                {gt`Registered`}
+              </span>
+            ) : status.cegitsuEnabled === false ? (
+              <Link to="/settings/tools" className="text-sm underline">{gt`Disabled`}</Link>
+            ) : (
+              <Button
+                size="sm"
+                disabled={pending !== null || !canSetupCegitsu}
+                onClick={() => void update("cegitsu")}
+              >
+                {pending === "cegitsu" ? gt`Setting up…` : gt`Set up`}
+              </Button>
             )
           }
         />
@@ -410,8 +450,10 @@ export function CadGeneralSettings({
             <Button
               size="sm"
               variant="outline"
-              disabled={pending || !source?.available || source.sameAsCurrent || !canImport}
-              onClick={() => void update(true)}
+              disabled={
+                pending !== null || !source?.available || source.sameAsCurrent || !canImport
+              }
+              onClick={() => void update("import")}
             >
               {imported ? <CheckIcon /> : <DownloadIcon />}
               {imported ? gt`Imported` : gt`Import`}
@@ -419,7 +461,7 @@ export function CadGeneralSettings({
           }
         />
       </SettingsSection>
-      {failed && (
+      {failed === "settings" && (
         <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
           {gt`Could not load settings.`}
           <Button
@@ -429,9 +471,9 @@ export function CadGeneralSettings({
               void readImportStatus()
                 .then((next) => {
                   setStatus(next);
-                  setFailed(false);
+                  setFailed(null);
                 })
-                .catch(() => setFailed(true))
+                .catch(() => setFailed("settings"))
             }
           >{gt`Refresh`}</Button>
         </div>
