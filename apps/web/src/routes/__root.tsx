@@ -231,8 +231,8 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      {/* CAD pages own navigation between conversations. */}
+      <AppSidebarLayout showSidebar={false}>
         <Outlet />
       </AppSidebarLayout>
       {/* Beside the layout, so a pop-out does not read the main window's sidebar state. */}

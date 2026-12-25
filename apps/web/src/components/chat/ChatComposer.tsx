@@ -321,7 +321,9 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { CadDocumentContext } from "../../cad/CadDocumentContext";
+import { ArrowRightIcon, BuildingIcon, CameraIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
@@ -1446,6 +1448,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const [composerHighlightedItemId, setComposerHighlightedItemId] = useState<string | null>(null);
   const composerSuggestionId = useId();
+  const cameraGradient = useId();
   const composerSuggestionListId = `${composerSuggestionId}-${encodeURIComponent(draftId ?? activeThreadId ?? "new")}-suggestions`;
   const promptHistoryPositionRef = useRef<{
     targetKey: string;
@@ -1498,6 +1501,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isRevertingCheckpointRef.current = isRevertingCheckpoint;
   });
 
+  const cadDocument = use(CadDocumentContext);
   const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
   // The window that shows this composer: a thread pop-out's keys and focus are its own.
@@ -5511,6 +5515,34 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
+                {cadDocument && composerAttachButton ? (
+                  <SharedTooltipTrigger
+                    label={gt`Capture screenshot`}
+                    side="top"
+                    render={
+                      <button
+                        type="button"
+                        aria-label={gt`Capture screenshot`}
+                        className="cad-capture me-1 flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-accent focus-visible:bg-accent"
+                        onClick={cadDocument.capture}
+                      >
+                        <CameraIcon
+                          className="size-[18px]"
+                          stroke={`url(#${cameraGradient})`}
+                          fill="none"
+                        >
+                          <defs>
+                            <linearGradient id={cameraGradient} x1="0%" y1="90%" x2="92%" y2="5%">
+                              <stop stopColor="var(--camera-cyan)" />
+                              <stop offset="0.5" stopColor="var(--camera-blue)" />
+                              <stop offset="1" stopColor="var(--camera-violet)" />
+                            </linearGradient>
+                          </defs>
+                        </CameraIcon>
+                      </button>
+                    }
+                  />
+                ) : null}
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
                 {keys.length > 0 ? (
                   <Button

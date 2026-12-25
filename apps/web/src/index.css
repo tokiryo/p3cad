@@ -260,6 +260,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       transparent calc(var(--chat-composer-attachment-overlap) + 10px)
     );
   --color-zinc-25: oklch(99.2% 0 0);
+  --color-cad-bar: var(--cad-bar);
+  --color-cad-surface: var(--cad-surface);
+  --color-cad-elevated: var(--cad-elevated);
+  --color-cad-panel: var(--cad-panel);
+  --color-cad-foreground: var(--cad-foreground);
   --animate-skeleton: skeleton 2.4s infinite;
   /* Duty-cycled indicator animations: long holds with stepped ramps, so the
      compositor updates discrete frames instead of every vsync. */
@@ -1308,7 +1313,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 :root {
   color-scheme: light;
   --radius: 0.5rem;
-  --background: var(--color-zinc-25);
+  --cad-bar: #efeff2;
+  --cad-surface: #f1f1f3;
+  --cad-elevated: #e4e4e9;
+  --cad-panel: #eaeaef;
+  --cad-foreground: #18181b;
+  --background: #f1f1f3;
   --app-chrome-background: var(--background);
   --toolbar-background: var(--app-chrome-background);
   --toolbar-foreground: var(--foreground);
@@ -1322,7 +1332,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --card-foreground: var(--color-zinc-900);
   --popover: var(--color-white);
   --popover-foreground: var(--color-zinc-900);
-  --primary: oklch(0.488 0.217 264);
+  --primary: #345de3;
   --primary-foreground: var(--color-white);
   --secondary: var(--color-zinc-50);
   --secondary-foreground: var(--color-zinc-800);
@@ -1386,51 +1396,57 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @variant dark {
     color-scheme: dark;
-    /* The canvas is true black, matching the sidebar. Raised surfaces keep the tone they had
-       over neutral-950, so cards, popovers, and the composer still lift. Borders and hover
-       states provide separation without milky gray fills. */
-    --background: #000;
-    --surface-raised: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --foreground: var(--color-neutral-100);
-    --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --card-foreground: var(--color-neutral-100);
-    --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --popover-foreground: var(--color-neutral-100);
-    --primary: oklch(0.571 0.21 264);
-    --secondary: --alpha(var(--color-white) / 3%);
-    --secondary-foreground: var(--color-neutral-100);
-    --muted: --alpha(var(--color-white) / 3%);
-    --muted-foreground: var(--color-neutral-400);
-    --accent: --alpha(var(--color-white) / 4%);
-    --accent-foreground: var(--color-neutral-100);
-    /* A user turn sits above the composer tone, level with the selected sidebar row. */
-    --message-surface: color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white));
-    --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
-    --error-foreground: var(--color-red-400);
-    --tool-error-icon: #fca5a5;
-    --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
-    --border: --alpha(var(--color-white) / 8%);
-    --input: --alpha(var(--color-white) / 11%);
-    --info-foreground: var(--color-blue-400);
+    /* Plasticity Dark Studio palette — matches the 3D CAD viewport seamlessly. */
+    --cad-bar: #0d0d0f;
+    --cad-surface: #18181b;
+    --cad-elevated: #2b2b2e;
+    --cad-panel: #222226;
+    --cad-foreground: #e6e6ea;
+    --background: #18181b;
+    --surface-raised: #222226;
+    --foreground: #e6e6ea;
+    --card: #222226;
+    --card-foreground: #e6e6ea;
+    --popover: #222226;
+    --popover-foreground: #e6e6ea;
+    --primary: #5076ff;
+    --primary-foreground: #ffffff;
+    --secondary: #2b2b2e;
+    --secondary-foreground: #e6e6ea;
+    --muted: #222226;
+    --muted-foreground: #9b9ba3;
+    --accent: rgb(255 255 255 / 6%);
+    --accent-foreground: #f4f4f6;
+    /* A user turn sits one step above the composer surface, matching Plasticity's container-high. */
+    --message-surface: #2b2b2e;
+    --error: #f2b8b5;
+    --error-foreground: #f2b8b5;
+    --tool-error-icon: #f2b8b5;
+    --error-surface: color-mix(in srgb, #8c1d18 42%, transparent);
+    --border: rgb(255 255 255 / 8%);
+    --input: #2e2e34;
+    --ring: #5076ff;
+    --info-foreground: #9ea8e8;
     --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
     --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
     @supports (color: oklch(from white min(l, 0.62) c h)) {
       --assistant-citation-highlight-color: oklch(from var(--primary) min(l, 0.62) c h);
       --assistant-citation-highlight-peak: 80%;
     }
-    --guest-foreground: var(--color-fuchsia-300);
-    --success-foreground: var(--color-emerald-400);
-    --warning-foreground: var(--color-amber-400);
-    --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
-    --update-foreground: var(--color-blue-400);
-    --sidebar: var(--card);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: var(--accent);
-    --sidebar-row-active: var(--accent);
-    --sidebar-row-selected: var(--muted);
-    --sidebar-stage-fade: var(--card);
-    --terminal-cursor: rgb(180 203 255);
-    --terminal-selection-background: rgb(180 203 255 / 25%);
+    --guest-foreground: #d98cb3;
+    --success: #5076ff;
+    --success-foreground: #aac6ff;
+    --warning-foreground: #e2b568;
+    --warning-surface: color-mix(in srgb, #e2b568 16%, transparent);
+    --update-foreground: #67c7cc;
+    --sidebar: #151517;
+    --sidebar-control-surface: #222226;
+    --sidebar-row-hover: rgb(255 255 255 / 6%);
+    --sidebar-row-active: rgb(255 255 255 / 12%);
+    --sidebar-row-selected: rgb(255 255 255 / 10%);
+    --sidebar-stage-fade: #151517;
+    --terminal-cursor: #aac6ff;
+    --terminal-selection-background: rgb(80 118 255 / 28%);
   }
 }
 
@@ -1459,27 +1475,27 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --sidebar-stage-fade: var(--sidebar);
 
   @variant dark {
-    --background: #000;
-    --foreground: #f1f3f7;
-    --card: #000;
+    --background: #151517;
+    --foreground: #e6e6ea;
+    --card: #151517;
     --card-foreground: var(--foreground);
-    --accent: #191a1d;
-    --accent-foreground: #f7f9ff;
-    --muted: #0a0a0a;
-    --muted-foreground: #a3a3a3;
+    --accent: #222226;
+    --accent-foreground: #f4f4f6;
+    --muted: #18181b;
+    --muted-foreground: #9b9ba3;
     --border: rgb(255 255 255 / 8%);
-    --input: rgb(255 255 255 / 18%);
+    --input: #2e2e34;
     --sidebar: var(--card);
     --sidebar-foreground: var(--foreground);
     --sidebar-muted-foreground: var(--muted-foreground);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 8%, transparent);
-    --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
-    --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
+    --sidebar-control-surface: #222226;
+    --sidebar-row-hover: rgb(255 255 255 / 6%);
+    --sidebar-row-active: rgb(255 255 255 / 12%);
+    --sidebar-row-selected: rgb(255 255 255 / 10%);
     --sidebar-border: var(--border);
     --sidebar-stage-fade: var(--card);
     /* Row metadata sits a step below read titles (75% white). */
-    --secondary-label: #8f8f8f;
+    --secondary-label: #9b9ba3;
   }
 }
 
@@ -2968,16 +2984,22 @@ code {
   @media (min-width: 640px) {
     .chat-composer-lane {
       padding-inline-start: calc(
-        env(safe-area-inset-left) + 3rem + var(--chat-lane-inset-start, 0px)
+        env(safe-area-inset-left) + var(--chat-inline-padding, 3rem) +
+          var(--chat-lane-inset-start, 0px)
       );
-      padding-inline-end: calc(env(safe-area-inset-right) + 3rem + var(--chat-lane-inset-end, 0px));
+      padding-inline-end: calc(
+        env(safe-area-inset-right) + var(--chat-inline-padding, 3rem) +
+          var(--chat-lane-inset-end, 0px)
+      );
     }
     [data-chat-canvas] .messages-timeline-scroll {
       padding-inline-start: calc(
-        3rem + var(--chat-lane-inset-start, 0px) - var(--chat-timeline-gutter, 0px)
+        var(--chat-inline-padding, 3rem) + var(--chat-lane-inset-start, 0px) -
+          var(--chat-timeline-gutter, 0px)
       );
       padding-inline-end: calc(
-        3rem + var(--chat-lane-inset-end, 0px) - var(--chat-timeline-gutter, 0px)
+        var(--chat-inline-padding, 3rem) + var(--chat-lane-inset-end, 0px) -
+          var(--chat-timeline-gutter, 0px)
       );
     }
   }
@@ -2999,4 +3021,179 @@ code {
 
 .messages-timeline-scroll:focus-visible {
   outline: none;
+}
+
+/* Keep T3's ChatView and Settings panels sized to the stage below the p3cad top tab bar. */
+[data-p3cad-workspace] [data-slot="sidebar-inset"] {
+  height: 100%;
+  min-height: 0;
+}
+
+[data-p3cad-chat-pane="settings"] {
+  inset: 0;
+  visibility: hidden;
+}
+
+[data-p3cad-chat-pane] {
+  --chat-inline-padding: 1.25rem;
+  contain: layout;
+}
+
+[data-p3cad-chat-pane="dock"],
+[data-p3cad-chat-pane="floating"] {
+  inset-inline: 12px;
+  border-radius: 13px;
+}
+
+[data-p3cad-chat-pane="floating"] {
+  bottom: var(--cad-bar-gap);
+}
+
+/* The moving composer can cross the bottom gap. Only the timeline should scroll. */
+[data-p3cad-chat-pane] [data-chat-column] {
+  overflow: clip;
+}
+
+/* Only the workspace surfaces are glass. Keep messages, editors and menus opaque. */
+[data-p3cad-chat-pane]
+  :is(
+    [data-slot="sidebar-inset"],
+    [data-slot="sidebar-inset"] > .bg-background,
+    [data-chat-header],
+    [data-chat-canvas] > [data-workspace-area]
+  ) {
+  background: transparent;
+}
+
+/* Shift the entire pane so the virtual list keeps the same viewport in both modes. */
+[data-p3cad-chat-pane="dock"] {
+  margin-top: var(--cad-bar-gap);
+  bottom: 0;
+  pointer-events: none;
+}
+
+[data-p3cad-chat-pane="dock"] [data-chat-composer-overlay] {
+  --chat-inline-padding: 0px;
+  --chat-content-max-width: 40rem;
+}
+
+[data-p3cad-chat-pane="dock"] :is([data-chat-header], [data-workspace-area="conversation"]) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-p3cad-chat-pane="floating"] :is([data-chat-header], [data-workspace-area="conversation"]) {
+    transition: opacity 160ms ease-out 80ms;
+  }
+}
+
+[data-p3cad-chat-pane="dock"] [data-chat-composer-main-surface] {
+  box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+}
+
+[data-p3cad-chat-pane="dock"] [data-chat-composer-body] {
+  padding: 12px 16px 8px;
+}
+
+[data-p3cad-chat-pane="dock"] [data-testid="composer-editor"] {
+  min-height: calc(1lh + 0.5rem);
+}
+
+[data-p3cad-chat-pane="dock"] [data-composer-send] [data-stage-art] {
+  display: none;
+}
+
+[data-p3cad-chat-pane="dock"] [data-composer-send] {
+  background: linear-gradient(145deg, #67a8ff, #395cff 75%);
+  color: white;
+}
+
+[data-p3cad-chat-pane="dock"] [data-composer-send]:disabled {
+  opacity: 0.55;
+}
+
+.cad-capture {
+  --camera-cyan: #008ab8;
+  --camera-blue: #2661ee;
+  --camera-violet: #7556d8;
+  @variant dark {
+    --camera-cyan: #74edef;
+    --camera-blue: #659fff;
+    --camera-violet: #b49bff;
+  }
+}
+.cad-capture:hover svg {
+  filter: saturate(1.4) brightness(1.12);
+}
+.cad-capture:active svg {
+  scale: 0.95;
+}
+
+[data-app-modal]:has([data-cad-settings]) {
+  --primary: #4168f5;
+  --ring: #648bff;
+  --info-foreground: #345de3;
+  @variant dark {
+    --info-foreground: #97baff;
+  }
+  @media (min-width: 640px) {
+    max-width: 68rem;
+    max-height: 45rem;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--background) 92%, transparent);
+    backdrop-filter: blur(28px);
+  }
+}
+
+.cad-settings-link:nth-child(5) {
+  margin-top: 1rem;
+}
+.cad-settings-link[data-selected] {
+  color: var(--info-foreground);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  font-weight: 500;
+}
+.cad-theme-choice {
+  padding: 3px;
+  border-radius: 14px;
+  color: var(--muted-foreground);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.cad-theme-choice:hover {
+  color: var(--foreground);
+}
+.cad-theme-choice[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+  color: var(--info-foreground);
+}
+.cad-theme-preview {
+  display: grid;
+  place-items: center;
+  border-radius: 11px 11px 5px 5px;
+  padding: 14px;
+  background: linear-gradient(135deg, #30333f, #1b1d26);
+}
+.cad-theme-preview[data-mode="light"] {
+  background: linear-gradient(135deg, #f0f1f5, #d1d5e2);
+}
+.cad-theme-preview[data-mode="system"] {
+  background: linear-gradient(118deg, #e0e3ec 49.6%, #2a2d38 50%);
+}
+.cad-theme-preview span {
+  width: clamp(42px, 8vw, 80px);
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 94% 24%, 94% 75%, 50% 100%, 6% 75%, 6% 24%);
+  background: conic-gradient(
+    from 0deg,
+    #b9e7ff,
+    #91c1ff 16.66%,
+    #436bff 16.66%,
+    #243bc4 50%,
+    #6487fa 50%,
+    #6bbaff 83.33%,
+    #d1f3ff 83.33%,
+    #b9e7ff
+  );
 }

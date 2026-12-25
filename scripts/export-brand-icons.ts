@@ -15,7 +15,7 @@ import * as Flag from "effect/cli/Flag";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { BRAND_ASSET_PATHS, DEVELOPMENT_PUBLIC_ICON_OVERRIDES } from "./lib/brand-assets.ts";
+import { BRAND_ASSET_PATHS, P3CAD_ICONS } from "./lib/brand-assets.ts";
 import { encodePngIco, readPngDimensions, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 
 const DESIGN_GENERATION = 26;
@@ -207,6 +207,15 @@ export class IconExportAssetsStaleError extends Schema.TaggedError<IconExportAss
 }
 
 const ICON_VARIANTS = [
+  {
+    label: "p3cad",
+    source: "assets/p3cad/app-icon.icon",
+    outputs: {
+      ...P3CAD_ICONS,
+      ios: P3CAD_ICONS.universal,
+      windowsIco: P3CAD_ICONS.faviconIco,
+    },
+  },
   {
     label: "development",
     source: BRAND_ASSET_PATHS.developmentIconComposerProject,
@@ -701,7 +710,10 @@ const isCurrent = Effect.fn("iconExport.isCurrent")(function* (
   return Buffer.from(actual).equals(expected);
 });
 
-export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boolean) {
+export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (
+  checkOnly: boolean,
+  p3cadOnly = false,
+) {
   const fs = yield* FileSystem.FileSystem;
   const repositoryRoot = yield* RepositoryRoot;
   const tool = yield* resolveIconComposerTool();
@@ -725,6 +737,7 @@ export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOn
 
   const generated = new Map<string, Buffer>();
   for (const variant of ICON_VARIANTS) {
+    if (p3cadOnly && variant.label !== "p3cad") continue;
     yield* Console.log(`Rendering ${variant.label} from ${variant.source}...`);
     const variantAssets = yield* renderVariant(
       tool.path,
@@ -735,16 +748,6 @@ export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOn
     for (const [relativePath, contents] of variantAssets) {
       generated.set(relativePath, contents);
     }
-  }
-
-  for (const override of DEVELOPMENT_PUBLIC_ICON_OVERRIDES) {
-    const sourceContents = generated.get(override.sourceRelativePath);
-    if (sourceContents === undefined) {
-      return yield* Effect.die(
-        new Error(`Generated development web icon is missing: ${override.sourceRelativePath}`),
-      );
-    }
-    generated.set(override.targetRelativePath, sourceContents);
   }
 
   if (checkOnly) {
@@ -774,12 +777,16 @@ export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOn
 export const exportBrandIconsCommand = Command.make(
   "export-brand-icons",
   {
+    p3cad: Flag.Boolean("p3cad").pipe(
+      Flag.withDescription("Render only the p3cad viewer icons."),
+      Flag.withDefault(false),
+    ),
     check: Flag.Boolean("check").pipe(
       Flag.withDescription("Verify generated icon assets without modifying files."),
       Flag.withDefault(false),
     ),
   },
-  ({ check }) => exportBrandIcons(check).pipe(Effect.scoped),
+  ({ check, p3cad }) => exportBrandIcons(check, p3cad).pipe(Effect.scoped),
 ).pipe(
   Command.withDescription(
     "Export development, preview, and production assets from Icon Composer projects.",

@@ -1,14 +1,14 @@
 # Brand icons
 
-The three Icon Composer projects are the source of truth for full application icons:
+The p3cad viewer uses `p3cad/app-icon.icon` for its web and desktop icons across all channels. The original T3 clients use these Icon Composer projects.
 
 - `dev/app-icon.icon`
 - `nightly/app-icon.icon`
 - `prod/app-icon.icon`
 
-Each project uses `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
+Each project uses `text.svg` for its wordmark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
 
-Run `vp run icons:export` from the repository root to regenerate the tracked iOS, Linux, Windows, and web assets. The development web exports are also copied to `apps/web/public` for the browser favicon, web app manifest icons, and splash screen. Run `vp run icons:check` to verify that the generated assets and public copies match their sources without changing files.
+Run `vp run icons:export` from the repository root to regenerate the tracked iOS, Linux, Windows, and web assets. Add `--p3cad` to either icon command to target only the viewer. The p3cad exports go to `apps/web/public` for the browser, splash screen and Windows icon, and to `p3cad/icon-1024.png` for Linux. Run `vp run icons:check` to verify that the generated assets and public copies match their sources without changing files.
 
 Exporting requires Icon Composer 2 or newer on macOS. The script selects the newest compatible exporter from Xcode or a standalone Icon Composer installation and pins design generation 26. Set `ICON_COMPOSER_TOOL` to the full path of `Icon Composer.app/Contents/Executables/ictool` to override automatic discovery.
 
@@ -23,8 +23,9 @@ After changing an Icon Composer project, open it in Icon Composer and export the
 - Size: `1024pt`
 - Scale: `1×`
 
-Save the three exports to:
+Save the exports to these paths.
 
+- `p3cad/app-icon.icon` → `p3cad/macos-1024.png`
 - `dev/app-icon.icon` -> `dev/blueprint-macos-1024.png`
 - `nightly/app-icon.icon` -> `nightly/nightly-macos-1024.png`
 - `prod/app-icon.icon` -> `prod/black-macos-1024.png`

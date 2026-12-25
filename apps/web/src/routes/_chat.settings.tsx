@@ -1,6 +1,21 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
-import { Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import {
+  Outlet,
+  createFileRoute,
+  retainSearchParams,
+  useLocation,
+  useRouter,
+} from "@tanstack/react-router";
+import {
+  CadSettingsNav,
+  CadGeneralSettings,
+  SettingsModeLink,
+  type ImportStatus,
+} from "../cad/CadSettings";
+import type { SettingsScopeSearch } from "../components/settings/settingsScope";
+import { CadSettingsContext } from "../cad/CadSettingsContext";
+import { CadDocumentContext } from "../cad/CadDocumentContext";
+import { use, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -152,7 +167,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
   return children;
 }
 
-function SettingsContentLayout() {
+function SettingsContentLayout({ t3 }: { t3: boolean }) {
   const gt = useGT();
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   const navPathname = useLocation({ select: (location) => location.pathname });
@@ -164,37 +179,57 @@ function SettingsContentLayout() {
     pathname === "/settings/tools"
       ? environment?.environmentId
       : JSON.stringify(search);
+  const cad = use(CadDocumentContext) !== null;
+  const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
+  const targeted = useLocation({ select: (location) => !!location.hash });
+  const simple = cad && !t3 && !targeted;
   const [restoreSignal, setRestoreSignal] = useState(0);
 
   return (
     <AppRouteModal label={gt`Settings`}>
-      <div className="relative flex min-h-0 flex-1">
-        <SettingsSidebarNav pathname={navPathname} />
-        <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
-            <SettingsBreadcrumb pathname={pathname} />
-            <div className="ms-auto flex shrink-0 items-center gap-1">
-              {pathname === "/settings/general" ? (
-                <RestoreDeviceDefaultsButton
-                  onRestored={() => setRestoreSignal((value) => value + 1)}
-                />
-              ) : null}
-              <AppRouteModalClose />
+      <CadSettingsContext value={simple}>
+        <div data-cad-settings={simple || undefined} className="relative flex min-h-0 flex-1">
+          {simple ? (
+            <CadSettingsNav pathname={pathname} />
+          ) : (
+            <SettingsSidebarNav
+              pathname={navPathname}
+              footer={cad && <SettingsModeLink toT3={false} />}
+            />
+          )}
+          <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
+              <SettingsBreadcrumb pathname={pathname} />
+              <div className="ms-auto flex shrink-0 items-center gap-1">
+                {!simple && pathname === "/settings/general" ? (
+                  <RestoreDeviceDefaultsButton
+                    onRestored={() => setRestoreSignal((value) => value + 1)}
+                  />
+                ) : null}
+                <AppRouteModalClose />
+              </div>
+            </header>
+            <div
+              key={`${contentScopeKey}:${restoreSignal}`}
+              className="min-h-0 flex flex-1 flex-col"
+            >
+              <SettingsScopeBoundary pathname={pathname}>
+                {simple && pathname === "/settings/general" ? (
+                  <CadGeneralSettings status={importStatus} setStatus={setImportStatus} />
+                ) : (
+                  <Outlet />
+                )}
+              </SettingsScopeBoundary>
             </div>
-          </header>
-          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
-            <SettingsScopeBoundary pathname={pathname}>
-              <Outlet />
-            </SettingsScopeBoundary>
           </div>
         </div>
-      </div>
+      </CadSettingsContext>
     </AppRouteModal>
   );
 }
 
 function SettingsRouteLayout() {
-  const rawSearch = Route.useSearch();
+  const { t3, ...rawSearch } = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();
   const pathname = useRenderedSettingsPathname();
@@ -223,14 +258,19 @@ function SettingsRouteLayout() {
         });
       }}
     >
-      <SettingsContentLayout />
+      <SettingsContentLayout t3={t3 === true} />
     </SettingsScopeProvider>
   );
 }
 
+type SettingsSearch = SettingsScopeSearch & { t3?: boolean | undefined };
+
 export const Route = createFileRoute("/_chat/settings")({
-  validateSearch: validateSettingsRouteSearch,
-  search: { middlewares: [retainSettingsScope] },
+  validateSearch: (raw: Record<string, unknown>): SettingsSearch => ({
+    ...validateSettingsRouteSearch(raw),
+    ...(raw.t3 === true ? { t3: true } : {}),
+  }),
+  search: { middlewares: [retainSettingsScope, retainSearchParams<SettingsSearch>(["t3"])] },
   beforeLoad: redirectSettingsEntry,
   component: SettingsRouteLayout,
 });

@@ -3,7 +3,8 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { fileDisplayName, foldSearchText } from "@t3tools/shared/path";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { CadSettingsContext } from "../../cad/CadSettingsContext";
+import { Fragment, use, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 import {
@@ -87,6 +88,15 @@ export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
+  const cad = use(CadSettingsContext);
+  if (
+    cad &&
+    !scope?.search.project &&
+    !scope?.search.checkout &&
+    environments.length === 1 &&
+    (!scope?.search.machine || scope.search.machine === environments[0]?.environmentId)
+  )
+    return null;
   if (pathname === "/settings/access") return <AccessScopeSentence />;
   if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
   const props: SettingsScopeMenuProps = {

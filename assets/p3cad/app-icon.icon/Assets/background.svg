@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#0b193a"/>
+      <stop offset=".46" stop-color="#102466"/>
+      <stop offset="1" stop-color="#16103c"/>
+    </linearGradient>
+    <radialGradient id="iris" cx=".97" cy="0" r=".9">
+      <stop stop-color="#d3b5ff"/>
+      <stop offset=".25" stop-color="#9873fb"/>
+      <stop offset=".62" stop-color="#5343e4" stop-opacity=".67"/>
+      <stop offset="1" stop-color="#302cc1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lagoon" cx="0" cy="1" r=".9">
+      <stop stop-color="#8bfffb"/>
+      <stop offset=".35" stop-color="#1ac5f5"/>
+      <stop offset=".7" stop-color="#276fff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#154bfb" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="crest" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#8effff"/>
+      <stop offset=".46" stop-color="#358bff"/>
+      <stop offset=".78" stop-color="#8a6cff"/>
+      <stop offset="1" stop-color="#e0cdff"/>
+    </linearGradient>
+    <linearGradient id="depth" x1=".3" y1="0" x2=".7" y2="1">
+      <stop stop-color="#1f1a77" stop-opacity="0"/>
+      <stop offset=".68" stop-color="#142caa" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#090a34" stop-opacity=".92"/>
+    </linearGradient>
+    <linearGradient id="glint" x1="0" y1="0" x2="1" y2=".3">
+      <stop stop-color="#d2ffff" stop-opacity=".04"/>
+      <stop offset=".42" stop-color="#8cffff" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#716bff" stop-opacity=".08"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#base)"/>
+  <rect width="128" height="128" fill="url(#iris)"/>
+  <rect width="128" height="128" fill="url(#lagoon)"/>
+  <path fill="url(#crest)" opacity=".42" d="M-2 72C29 32 73 47 97-2h36v32C85 15 35 92-2 72Z"/>
+  <path fill="url(#depth)" d="M-2 72C32 18 91 66 130 4v127H-2Z"/>
+  <path fill="url(#crest)" d="M-2 92C39 147 89 68 130 84v46H-2Z"/>
+  <path fill="url(#depth)" d="M-2 92C39 147 89 68 130 84v46H-2Z"/>
+  <path fill="url(#glint)" d="M-2 92C39 147 89 68 130 84 92 73 39 151-2 92Z"/>
+  <path fill="url(#iris)" opacity=".7" d="M130 16C100 55 89 129 17 130h114Z"/>
+</svg>

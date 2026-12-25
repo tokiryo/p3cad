@@ -697,6 +697,12 @@ function CleanupModelRow() {
   );
 }
 
+// Keep the last summary visible during a fresh probe of the same connection.
+const voiceSummaries = new WeakMap<
+  PreparedConnection,
+  { status: EnvironmentSpeechStatus; models: readonly EnvironmentSpeechModel[] }
+>();
+
 function useVoiceModels(prepared: PreparedConnection | null) {
   const m = useMessages();
   const gt = useGT();
@@ -727,6 +733,9 @@ function useVoiceModels(prepared: PreparedConnection | null) {
           runEnvironmentSpeech(getEnvironmentSpeechModels(connection, mode === "foreground")),
         ]);
         if (current !== epoch.current || revision !== refreshRevision.current) return;
+        if (mode === "foreground") {
+          voiceSummaries.set(connection, { status: nextStatus, models: nextModels.models });
+        }
         setStatus(nextStatus);
         setModels((previous) => {
           if (mode === "foreground") return nextModels.models;
@@ -739,6 +748,7 @@ function useVoiceModels(prepared: PreparedConnection | null) {
       } catch (error) {
         if (mode === "progress") return;
         if (current !== epoch.current || revision !== refreshRevision.current) return;
+        voiceSummaries.delete(connection);
         setLoadFailed(true);
         toastManager.add({
           type: "error",
@@ -780,6 +790,7 @@ function useVoiceModels(prepared: PreparedConnection | null) {
 
   const run = async (label: string, work: () => Promise<unknown>, downloadId?: string) => {
     if (!prepared || !canManage) return;
+    voiceSummaries.delete(prepared);
     const current = epoch.current;
     if (downloadId) setRequestedDownload(downloadId);
     else setBusy(true);
@@ -805,10 +816,13 @@ function useVoiceModels(prepared: PreparedConnection | null) {
       await refresh(prepared, "foreground");
     }
   };
+  const loading = prepared !== null && status === null && !loadFailed;
+  const summary = loading ? voiceSummaries.get(prepared) : undefined;
   return {
     models,
     status,
-    loading: prepared !== null && status === null && !loadFailed,
+    summary,
+    loading,
     run,
     controlsDisabled: busy || downloading || !canManage,
     canCancel: canManage && !busy,
@@ -1004,7 +1018,7 @@ function SpeechEngineRows({
 function SpeechModelSummaryRow({
   prepared,
   language,
-  catalog: { status, models, run, controlsDisabled, requestedDownload },
+  catalog,
 }: {
   prepared: PreparedConnection;
   /** The person's dictation language setting, which picks the model offered before any is chosen. */
@@ -1014,8 +1028,19 @@ function SpeechModelSummaryRow({
   const formatSize = useSpeechModelSizeFormatter();
   const gt = useGT();
   const [preferred] = useState(preferredSpeechLanguages);
-  if (!status) return null;
+  const { status, models } = catalog.summary ?? catalog;
+  const { run, requestedDownload } = catalog;
+  const controlsDisabled = catalog.controlsDisabled || catalog.loading;
   const title = gt({ context: "speech-to-text model setting" })`Model`;
+  if (!status) {
+    return catalog.loading ? (
+      <SettingsRow
+        title={title}
+        description={<span aria-hidden className="block h-[1.5em]" />}
+        control={<Skeleton shape="card" className="h-8 w-26 sm:h-7" />}
+      />
+    ) : null;
+  }
   if (!status.supported)
     return (
       <SettingsRow
@@ -1537,6 +1562,8 @@ export function VoiceSettingsPanel() {
     (environment) => environment.environmentId === destination.localDefaultEnvironmentId,
   );
   const model = prepared && modelStatus?.supported ? modelStatus : null;
+  const languageModel =
+    model ?? (catalog.summary?.status.supported ? catalog.summary.status : null);
   const advancedTargetIds = [
     "voice-input",
     "voice-microphone",
@@ -1778,14 +1805,17 @@ export function VoiceSettingsPanel() {
             catalog={catalog}
           />
         ) : null}
-        {!destination.cloudProvider && !destination.device && catalog.loading ? (
+        {!destination.cloudProvider &&
+        !destination.device &&
+        catalog.loading &&
+        !catalog.summary ? (
           <SettingsRow
             title={gt`Language`}
             description={gt`Checking which languages the model supports…`}
             control={<Skeleton shape="card" className="h-8 w-40 sm:h-7" />}
           />
         ) : null}
-        {(model || destination.cloudProvider || destination.device) && (
+        {(languageModel || destination.cloudProvider || destination.device) && (
           <SettingsRow
             {...setting("speech-language")}
             devicePreference
@@ -1795,10 +1825,10 @@ export function VoiceSettingsPanel() {
                 ? gt`Automatic uses your Mac’s language. The first use of a language downloads it.`
                 : destination.cloudProvider
                   ? gt`The provider detects your language automatically.`
-                  : model?.supportsLanguageDetection
-                    ? gt`${{ model: model.model }} detects the language automatically.`
-                    : model
-                      ? gt`${{ model: model.model }} uses one fixed language.`
+                  : languageModel?.supportsLanguageDetection
+                    ? gt`${{ model: languageModel.model }} detects the language automatically.`
+                    : languageModel
+                      ? gt`${{ model: languageModel.model }} uses one fixed language.`
                       : gt`This model uses one fixed language.`
             }
             control={
@@ -1813,7 +1843,7 @@ export function VoiceSettingsPanel() {
                     ? { languages: appleSpeechLanguages, supportsLanguageDetection: true }
                     : destination.cloudProvider
                       ? cloudSpeechLanguages
-                      : model
+                      : languageModel
                 }
               />
             }
