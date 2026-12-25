@@ -1,29 +1,30 @@
 name: p3cad bug report / 不具合報告
-description: Report a problem with p3cad in English or Japanese.
+description: Report a problem with p3cad in English or Japanese. / 英語または日本語でp3cadの不具合を報告できます。
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        This is a public report. Remove private designs, personal paths, credentials, and pairing links.
-        公開される内容です。非公開の設計、個人のパス、認証情報、ペアリングリンクは取り除いてください。
+        This report is public. Before posting, remove confidential CAD files or screenshots, personal file paths, credentials or tokens, and pairing links.
+        この報告は公開されます。投稿前に、非公開の設計データやスクリーンショット、個人のファイルパス、認証情報・トークン、ペアリングリンクを取り除いてください。
   - type: textarea
     id: what-happened
     attributes:
       label: What happened? / 起きたこと
-      description: Include what you expected. / 期待していた動作も教えてください。
+      description: Describe the issue and what you expected instead. / 実際の挙動と、期待していた動作を書いてください。
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce / 再現手順
-      description: Include the file format if relevant. / 関連する場合はファイル形式も添えてください。
+      description: Note whether you used live sync or opened a file (.plasticity, .step, .stp). / ライブ同期かファイル読み込みか（.plasticity / .step など）も分かれば添えてください。
     validations:
       required: true
   - type: textarea
     id: environment
     attributes:
       label: Environment / 利用環境
-      placeholder: p3cad version or commit, OS, browser, Plasticity version, provider
+      description: Tag or commit, macOS version, browser, Plasticity version, and provider. / タグまたはコミット、macOS、ブラウザ、Plasticityのバージョン、プロバイダーなど
+      placeholder: p3cad-v0.1.0-beta.1, macOS, browser, Plasticity version, provider
