@@ -15,6 +15,7 @@ const realMatchMedia = window.matchMedia;
 
 async function loadThemeModuleWithSystemDark(systemDark: boolean) {
   localStorage.clear();
+  localStorage.setItem("t3code:theme", "system");
   document.documentElement.classList.remove("dark");
   const mq = new FakeMediaQueryList(systemDark);
   window.matchMedia = ((query: string) =>

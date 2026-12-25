@@ -9,9 +9,13 @@ import {
 import {
   CadSettingsNav,
   CadGeneralSettings,
+  CadPhoneSettings,
+  CadPhoneSettingsTitle,
   SettingsModeLink,
   type ImportStatus,
 } from "../cad/CadSettings";
+import { PHONE_DISPLAY_QUERY } from "../cad/cadFrameRate";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import type { SettingsScopeSearch } from "../components/settings/settingsScope";
 import { CadSettingsContext } from "../cad/CadSettingsContext";
 import { CadDocumentContext } from "../cad/CadDocumentContext";
@@ -19,7 +23,10 @@ import { use, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { useSettingsRestore } from "../components/settings/SettingsPanels";
+import {
+  CompactChatSettingsPanel,
+  useSettingsRestore,
+} from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
@@ -183,13 +190,18 @@ function SettingsContentLayout({ t3 }: { t3: boolean }) {
   const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
   const targeted = useLocation({ select: (location) => !!location.hash });
   const simple = cad && !t3 && !targeted;
+  const phone = useMediaQuery(PHONE_DISPLAY_QUERY) && simple;
   const [restoreSignal, setRestoreSignal] = useState(0);
 
   return (
     <AppRouteModal label={gt`Settings`}>
       <CadSettingsContext value={simple}>
-        <div data-cad-settings={simple || undefined} className="relative flex min-h-0 flex-1">
-          {simple ? (
+        <div
+          data-cad-settings={simple || undefined}
+          data-cad-phone-settings={phone || undefined}
+          className="relative flex min-h-0 flex-1"
+        >
+          {phone ? null : simple ? (
             <CadSettingsNav pathname={pathname} />
           ) : (
             <SettingsSidebarNav
@@ -198,8 +210,18 @@ function SettingsContentLayout({ t3 }: { t3: boolean }) {
             />
           )}
           <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
-              <SettingsBreadcrumb pathname={pathname} />
+            <header
+              className={
+                phone
+                  ? "grid h-12 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center border-b px-4 text-center"
+                  : "flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2"
+              }
+            >
+              {phone ? (
+                <CadPhoneSettingsTitle pathname={pathname} />
+              ) : (
+                <SettingsBreadcrumb pathname={pathname} />
+              )}
               <div className="ms-auto flex shrink-0 items-center gap-1">
                 {!simple && pathname === "/settings/general" ? (
                   <RestoreDeviceDefaultsButton
@@ -213,13 +235,19 @@ function SettingsContentLayout({ t3 }: { t3: boolean }) {
               key={`${contentScopeKey}:${restoreSignal}`}
               className="min-h-0 flex flex-1 flex-col"
             >
-              <SettingsScopeBoundary pathname={pathname}>
-                {simple && pathname === "/settings/general" ? (
-                  <CadGeneralSettings status={importStatus} setStatus={setImportStatus} />
-                ) : (
-                  <Outlet />
-                )}
-              </SettingsScopeBoundary>
+              {phone && pathname === "/settings/general" ? (
+                <CadPhoneSettings />
+              ) : (
+                <SettingsScopeBoundary pathname={pathname}>
+                  {simple && pathname === "/settings/general" ? (
+                    <CadGeneralSettings status={importStatus} setStatus={setImportStatus} />
+                  ) : phone && pathname === "/settings/chat" ? (
+                    <CompactChatSettingsPanel />
+                  ) : (
+                    <Outlet />
+                  )}
+                </SettingsScopeBoundary>
+              )}
             </div>
           </div>
         </div>

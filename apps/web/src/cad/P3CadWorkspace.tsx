@@ -1,9 +1,10 @@
 import { scopeProjectRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { SettingsIcon } from "lucide-react";
+import { SettingsIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import { Button } from "../components/ui/button";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import {
   useComposerDraftStore,
@@ -12,6 +13,7 @@ import {
   type DraftId,
 } from "../composerDraftStore";
 import { pickHomeProject } from "../homeDraft";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { newDraftId, newThreadId } from "../lib/utils";
 import {
@@ -53,9 +55,47 @@ export function P3CadWorkspace({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
+  const router = useRouter();
+  const mobile = useMediaQuery(
+    "(max-width: 960px) and (pointer: coarse), (max-width: 767px) and (hover: none)",
+  );
+  const standalone = useMediaQuery("(display-mode: standalone)");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- iOS can subtract the status bar from the standalone viewport even with viewport-fit=cover.
+  useLayoutEffect(() => {
+    if (!mobile || !standalone) return;
+    const root = document.documentElement;
+    const update = () => {
+      const top = parseFloat(getComputedStyle(root).getPropertyValue("--cad-safe-top"));
+      const missing = window.screen.height - window.innerHeight;
+      if (top > 0 && missing >= 0 && missing <= top + 1) {
+        root.style.setProperty("--cad-app-height", `${window.screen.height}px`);
+      } else {
+        root.style.removeProperty("--cad-app-height");
+      }
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      root.style.removeProperty("--cad-app-height");
+    };
+  }, [mobile, standalone]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- warm the settings route before the first tap on touch devices.
+  useEffect(() => {
+    if (!mobile) return;
+    const preload = () => void router.preloadRoute({ to: "/settings/general" });
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(preload);
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(preload, 500);
+    return () => window.clearTimeout(id);
+  }, [mobile, router]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [page, setPage] = useState<CadPage>({
     title: "",
+    startPageVisible: false,
     spaceKey: "",
     open: false,
     docked: false,
@@ -84,12 +124,14 @@ export function P3CadWorkspace({
         scopedThreadKey(route.threadRef) === scopedThreadKey(ref);
 
   const showComposer = page.open || page.docked;
-  const dockReady = Boolean(page.docked && routeMatches);
+  const standby = Boolean(mobile && page.docked && routeMatches);
+  const dockReady = Boolean(!mobile && page.docked && routeMatches);
   const floating = page.open && (routeMatches || !projects.length);
   const pane = useRef<HTMLDivElement>(null);
   const fromRect = useRef<DOMRect | null>(null);
   const handlePageChange = useStableCallback((next: CadPage) => {
     if (
+      !mobile &&
       next.spaceKey === page.spaceKey &&
       ((dockReady && next.open) || (floating && next.docked)) &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -97,7 +139,16 @@ export function P3CadWorkspace({
       fromRect.current =
         pane.current?.querySelector("[data-chat-composer-stack]")?.getBoundingClientRect() ?? null;
     }
-    setPage(next);
+    setPage((prev) =>
+      prev.spaceKey === next.spaceKey &&
+      prev.title === next.title &&
+      prev.startPageVisible === next.startPageVisible &&
+      prev.open === next.open &&
+      prev.docked === next.docked &&
+      prev.top === next.top
+        ? prev
+        : next,
+    );
   });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measure the new T3 layout before paint and move its live composer from the last visible position
@@ -139,12 +190,13 @@ export function P3CadWorkspace({
       window.location.origin,
     );
   });
-  const openChat = useStableCallback(() => {
+  const setChatOpen = useStableCallback((open: boolean) => {
     iframeRef.current?.contentWindow?.postMessage(
-      { type: "p3cad:open-chat", spaceKey: page.spaceKey },
+      { type: open ? "p3cad:open-chat" : "p3cad:close-chat", spaceKey: page.spaceKey },
       window.location.origin,
     );
   });
+  const openChat = useStableCallback(() => setChatOpen(true));
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- promotion can finish after the viewer has switched to another document
   useEffect(
@@ -262,6 +314,7 @@ export function P3CadWorkspace({
     }
   });
 
+  const chatTop = `var(--cad-chat-top, calc(${page.top}px + var(--cad-bar-gap)))`;
   return (
     <div
       data-p3cad-workspace=""
@@ -276,8 +329,12 @@ export function P3CadWorkspace({
         onOpenSettings={handleOpenSettings}
         onSendShots={handleSendShots}
       />
-      {showComposer ? (
-        <div className="absolute left-[26.5px] z-40" style={{ top: page.top - 37.5 }}>
+      {page.startPageVisible || showComposer ? (
+        <div
+          data-p3cad-settings-button=""
+          className="absolute left-[26.5px] z-40"
+          style={{ top: page.top - 37.5 }}
+        >
           <SharedTooltipTrigger
             label={gt`Settings`}
             side="bottom"
@@ -297,20 +354,33 @@ export function P3CadWorkspace({
       {dockReady || floating ? (
         <div
           aria-hidden="true"
-          data-p3cad-glass=""
+          data-p3cad-glass={floating ? "floating" : "dock"}
           className="pointer-events-none absolute motion-safe:transition-opacity motion-safe:duration-300"
-          style={{ top: `calc(${page.top}px + var(--cad-bar-gap))`, opacity: floating ? 1 : 0 }}
+          style={{ top: chatTop, opacity: floating ? 1 : 0 }}
         />
       ) : null}
-      {modalOpen || dockReady || floating ? (
+      {modalOpen || standby || dockReady || floating ? (
         <div
           ref={pane}
-          data-p3cad-chat-pane={floating ? "floating" : dockReady ? "dock" : "settings"}
-          className="absolute flex min-h-0 flex-col overflow-hidden"
-          style={
-            floating || dockReady ? { top: `calc(${page.top}px + var(--cad-bar-gap))` } : undefined
+          inert={standby && !modalOpen}
+          data-p3cad-chat-pane={
+            floating ? "floating" : dockReady ? "dock" : standby ? "standby" : "settings"
           }
+          className="absolute flex min-h-0 flex-col overflow-hidden"
+          style={floating || dockReady || standby ? { top: chatTop } : undefined}
         >
+          {floating ? (
+            <div data-cad-close-chat="" className="absolute top-1.5 right-2 z-40 hidden">
+              <Button
+                size="icon-lg"
+                variant="ghost"
+                aria-label={gt`Close`}
+                onClick={() => setChatOpen(false)}
+              >
+                <XIcon />
+              </Button>
+            </div>
+          ) : null}
           <CadDocumentContext value={{ title: page.title, docked: dockReady, capture, openChat }}>
             {chatContent}
           </CadDocumentContext>

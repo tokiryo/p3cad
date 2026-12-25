@@ -3,9 +3,11 @@ import { useEffect, type RefObject } from "react";
 import { closeOpenPopups } from "../components/ui/open-popups";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useTheme } from "../hooks/useTheme";
+import { useP3CadStore } from "./p3cadStore";
 
 export interface CadPage {
   title: string;
+  startPageVisible: boolean;
   spaceKey: string;
   open: boolean;
   docked: boolean;
@@ -39,9 +41,15 @@ export function CadViewportFrame({
 }: CadViewportFrameProps) {
   const gt = useGT();
   const { resolvedTheme } = useTheme();
+  const phoneFrameLimit = useP3CadStore((s) => s.phoneFrameLimit);
   const post = useStableCallback((msg: Record<string, unknown>) => {
     iframeRef.current?.contentWindow?.postMessage(msg, window.location.origin);
   });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the WebGL loop runs in the viewer iframe.
+  useEffect(() => {
+    post({ type: "p3cad:phone-frame-limit", fps: phoneFrameLimit });
+  }, [phoneFrameLimit, post]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the viewer has its own document and toolbar
   useEffect(() => {
@@ -89,6 +97,7 @@ export function CadViewportFrame({
       ) {
         onPageChange({
           title: typeof data.title === "string" ? data.title : "",
+          startPageVisible: data.startPageVisible === true,
           spaceKey: data.spaceKey,
           open: Boolean(data.open),
           docked: Boolean(data.docked),
@@ -119,6 +128,7 @@ export function CadViewportFrame({
       title={gt`p3cad 3D viewport`}
       className="block h-full w-full border-0 bg-cad-surface"
       onLoad={() => {
+        post({ type: "p3cad:phone-frame-limit", fps: phoneFrameLimit });
         post({ type: "p3cad:theme", theme: resolvedTheme });
         post({ type: "p3cad:request-tabs" });
       }}

@@ -546,6 +546,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
     const backendExposure = yield* serverExposure.backendConfig;
+    const packagedMac = environment.isPackaged && environment.platform === "darwin";
     const hostEnv = yield* HostProcess.Environment;
 
     const bootstrap = {
@@ -577,6 +578,12 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       args: [
         ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
         environment.backendEntryPath,
+        ...(packagedMac
+          ? [
+              environment.path.join(environment.baseDir, "workspace"),
+              "--auto-bootstrap-project-from-cwd",
+            ]
+          : []),
         "--bootstrap-fd",
         "3",
       ],
@@ -584,6 +591,16 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       cwd: environment.backendCwd,
       env: {
         ...backendChildEnvPatch(),
+        ...(packagedMac
+          ? {
+              T3CODE_HOME: environment.baseDir,
+              P3CAD_BRIDGE_PATH: environment.path.join(
+                environment.resourcesPath,
+                "cad-bridge",
+                "cad_server.py",
+              ),
+            }
+          : {}),
         __COMPAT_LAYER: withoutWindowsDetectorLayers(hostEnv.__COMPAT_LAYER),
         ELECTRON_RUN_AS_NODE: "1",
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",

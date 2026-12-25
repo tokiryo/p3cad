@@ -1330,6 +1330,122 @@ export function GeneralSettingsPanel() {
   );
 }
 
+function RichTextComposerRow() {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...setting("composer-rich-text")}
+      description={gt`Show formatted Markdown as you type.`}
+      resetAction={
+        settings.composerRichTextEnabled !== DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset rich text composer to default`}
+            onClick={() =>
+              updateSettings({
+                composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <Switch
+          checked={settings.composerRichTextEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ composerRichTextEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Rich text composer`}
+        />
+      }
+    />
+  );
+}
+
+function ResizeImageAttachmentsRow() {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const [resizeImageAttachments, setResizeImageAttachments] = useResizeImageAttachments();
+  return (
+    <SettingsRow
+      {...setting("resize-image-attachments")}
+      devicePreference
+      description={gt`Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads. Saved on this device.`}
+      resetAction={
+        resizeImageAttachments !== DEFAULT_RESIZE_IMAGE_ATTACHMENTS ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset image attachment resizing to default`}
+            onClick={() => setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS)}
+          />
+        ) : null
+      }
+      control={
+        <Switch
+          checked={resizeImageAttachments}
+          onCheckedChange={(checked) => setResizeImageAttachments(Boolean(checked))}
+          aria-label={gt`Resize image attachments`}
+        />
+      }
+    />
+  );
+}
+
+function OpeningThreadsSection() {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsSection id="opening-threads" title={gt`Opening threads`}>
+      <SettingsRow
+        {...setting("open-threads-at-last-user-message")}
+        description={gt`Show your last message at the top with the reply below it, instead of jumping to the end.`}
+        resetAction={
+          settings.openThreadsAtLastUserMessage !==
+          DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset open threads at your last message to default`}
+              onClick={() =>
+                updateSettings({
+                  openThreadsAtLastUserMessage:
+                    DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            checked={settings.openThreadsAtLastUserMessage}
+            onCheckedChange={(checked) =>
+              updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })
+            }
+            aria-label={gt`Open threads at your last message`}
+          />
+        }
+      />
+    </SettingsSection>
+  );
+}
+
+export function CompactChatSettingsPanel() {
+  const gt = useGT();
+  return (
+    <SettingsPageContainer>
+      <SettingsSection id="composer" title={gt`Composer`}>
+        <RichTextComposerRow />
+        <ResizeImageAttachmentsRow />
+      </SettingsSection>
+      <OpeningThreadsSection />
+      <SettingsSection id="activity" title={gt`Activity`}>
+        <ToolCallVisibilityRow />
+      </SettingsSection>
+    </SettingsPageContainer>
+  );
+}
+
 export function ChatSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -1344,37 +1460,11 @@ export function ChatSettingsPanel() {
   ] as const;
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const [resizeImageAttachments, setResizeImageAttachments] = useResizeImageAttachments();
 
   return (
     <SettingsPageContainer>
       <SettingsSection id="composer" title={gt`Composer`}>
-        <SettingsRow
-          {...setting("composer-rich-text")}
-          description={gt`Show formatted Markdown as you type.`}
-          resetAction={
-            settings.composerRichTextEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset rich text composer to default`}
-                onClick={() =>
-                  updateSettings({
-                    composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.composerRichTextEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ composerRichTextEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Rich text composer`}
-            />
-          }
-        />
+        <RichTextComposerRow />
         <SettingsRow
           {...setting("send-shortcut")}
           description={gt`Choose when Enter sends a prompt or inserts a new line`}
@@ -1421,26 +1511,7 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
-        <SettingsRow
-          {...setting("resize-image-attachments")}
-          devicePreference
-          description={gt`Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads. Saved on this device.`}
-          resetAction={
-            resizeImageAttachments !== DEFAULT_RESIZE_IMAGE_ATTACHMENTS ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset image attachment resizing to default`}
-                onClick={() => setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS)}
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={resizeImageAttachments}
-              onCheckedChange={(checked) => setResizeImageAttachments(Boolean(checked))}
-              aria-label={gt`Resize image attachments`}
-            />
-          }
-        />
+        <ResizeImageAttachmentsRow />
         <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
           <SettingsRow
             {...setting("skills-in-slash-menu")}
@@ -1621,36 +1692,7 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="opening-threads" title={gt`Opening threads`}>
-        <SettingsRow
-          {...setting("open-threads-at-last-user-message")}
-          description={gt`Show your last message at the top with the reply below it, instead of jumping to the end.`}
-          resetAction={
-            settings.openThreadsAtLastUserMessage !==
-            DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset open threads at your last message to default`}
-                onClick={() =>
-                  updateSettings({
-                    openThreadsAtLastUserMessage:
-                      DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.openThreadsAtLastUserMessage}
-              onCheckedChange={(checked) =>
-                updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })
-              }
-              aria-label={gt`Open threads at your last message`}
-            />
-          }
-        />
-      </SettingsSection>
-
+      <OpeningThreadsSection />
       <SettingsSection id="activity" title={gt`Activity`}>
         <ToolCallVisibilityRow />
       </SettingsSection>

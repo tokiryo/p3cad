@@ -18,7 +18,7 @@ export function StandalonePageHeader({
 }: {
   readonly context?: ReactNode;
   readonly title: ReactNode;
-  readonly description: ReactNode;
+  readonly description?: ReactNode;
 }) {
   return (
     <>
@@ -31,7 +31,9 @@ export function StandalonePageHeader({
         {context ? <span className="text-sm">{context}</span> : null}
       </div>
       <h1 className="mt-6 text-xl leading-tight font-semibold">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+      {description != null ? (
+        <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+      ) : null}
     </>
   );
 }

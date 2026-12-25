@@ -4,18 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>p3cad</title>
+    <link rel="preload" href="/cad-icons.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/cad-glass.css" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..700&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0,0&icon_names=add,check,chevron_right,close,deployed_code,draw,error,expand_more,fit_screen,folder,folder_open,layers,opacity,photo_camera,progress_activity,search,send,star,straighten,title,undo,view_in_ar,visibility,visibility_off&display=block"
-      rel="stylesheet"
-    />
     <style>
+      @font-face {
+        font-family: "Material Symbols Rounded";
+        font-weight: 500;
+        src: url("/cad-icons.woff2") format("woff2");
+      }
       :root {
         /* Plasticity Dark Studio Scheme (copied from Plasticity 26.2) */
         --md-sys-color-primary: #5076ff;
@@ -124,7 +120,8 @@
         background: var(--viewport-gradient);
         background-color: var(--md-sys-color-surface-container-high);
         color: var(--md-sys-color-on-surface);
-        font-family: "Roboto Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family:
+          "Roboto Flex Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         -webkit-user-select: none;
         user-select: none;
         -webkit-font-smoothing: antialiased;
@@ -225,6 +222,18 @@
         pointer-events: auto;
         cursor: text;
       }
+      .shot-to-chat {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 58;
+        pointer-events: none;
+        border-radius: 18px;
+        box-shadow:
+          0 0 0 2px #80aeff99,
+          0 10px 32px #0005;
+      }
 
       /* Press scale & subtle state layer for interactive M3E controls */
       .m3-tap {
@@ -283,10 +292,13 @@
       }
       #view-cube [data-view] {
         pointer-events: auto;
+        outline: none;
       }
       #view-cube polygon:is(:hover, :focus-visible) {
         fill: rgba(255, 255, 255, 0.2);
       }
+      #view-cube polygon:focus-visible,
+      #cube-corner:focus-visible,
       #view-cube g[data-view]:is(:hover, :focus-visible) circle {
         stroke: white;
         stroke-width: 1.5;
@@ -1514,194 +1526,573 @@
         overflow: hidden;
         word-break: break-word;
       }
-    </style>
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+
+      #viewer-stage {
+        display: contents;
+      }
+      #mobile-settings,
+      #files-header,
+      #btn-files,
+      #drawer-files,
+      #drawer-dismiss,
+      .drawer-edge {
+        display: none;
+      }
+      @media (max-width: 960px) and (pointer: coarse), (max-width: 767px) and (hover: none) {
+        :root {
+          --tabbar-h: 52px;
+          --drawer-top: calc(var(--tabbar-h) + 56px);
+          --files-width: min(82vw, 360px);
+        }
+        body {
+          background: var(--md-sys-color-surface);
+        }
+        #viewer-stage {
+          display: block;
+          position: fixed;
+          inset: 0;
+          z-index: 1;
+          overflow: hidden;
+          background: var(--viewport-gradient);
+          transform: translate3d(0, 0, 0);
+          box-shadow: -4px 0 26px #0003;
+        }
+        body.files-open #viewer-stage {
+          transform: translate3d(var(--files-width), 0, 0);
+        }
+        body:is(.files-open, .files-dragging) #viewer-stage {
+          border-radius: 38px 0 0 38px;
+        }
+        #mobile-settings {
+          display: inline-flex;
+          grid-area: 1 / 1;
+        }
+        #bottom-dock {
+          bottom: max(18px, calc(var(--cad-safe-bottom, 0px) + 8px));
+        }
+        #bottom-dock.camera-only #send-btn {
+          display: none;
+        }
+        #btn-camera {
+          width: 62px;
+          height: 62px;
+          border: 1px solid var(--chrome-border);
+          border-radius: 50%;
+          background: color-mix(in srgb, var(--md-sys-color-surface) 85%, transparent);
+          backdrop-filter: blur(20px);
+          box-shadow: 0 5px 16px #0003;
+        }
+        #btn-camera .ms-icon {
+          font-size: 31px;
+          background: linear-gradient(45deg, #74edef, #659fff, #b49bff);
+          background-clip: text;
+          color: transparent;
+        }
+        html[data-theme="light"] #btn-camera .ms-icon {
+          background-image: linear-gradient(45deg, #008ab8, #2661ee, #7556d8);
+        }
+        body.freeze-mode #send-btn {
+          display: none;
+        }
+        #annot-canvas {
+          touch-action: none;
+        }
+        #files-header {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          padding: 4px 0 20px 8px;
+        }
+        #files-header img {
+          border-radius: 11px;
+        }
+        #files-header strong {
+          font-size: 22px;
+          letter-spacing: -0.03em;
+        }
+        #files-close {
+          margin-left: auto;
+        }
+        #safari-tabbar {
+          padding: 5px 8px;
+          display: grid;
+          grid-template-columns: 80px minmax(0, 1fr) 80px;
+          align-items: center;
+          gap: 8px;
+        }
+        .safari-window-row {
+          grid-area: 1 / 3;
+          width: auto;
+        }
+        .tabbar-actions {
+          height: 40px;
+          padding: 0;
+          gap: 0;
+        }
+        .tabbar-action-btn {
+          width: 40px;
+          height: 40px;
+        }
+        .tabbar-action-btn svg {
+          width: 19px;
+          height: 19px;
+        }
+        #safari-tab-list {
+          grid-area: 1 / 2;
+          height: 36px;
+          min-width: 0;
+        }
+        #btn-open-file,
+        .safari-tab:not(.active),
+        .safari-tab .safari-tab-close {
+          display: none;
+        }
+        .safari-tab.active {
+          min-width: 0;
+          height: 32px;
+          padding: 0 12px;
+        }
+        #start-page-layer {
+          padding: 20px 12px;
+        }
+        #tab-overview-layer {
+          padding: 12px;
+        }
+        .overview-card-header {
+          height: 38px;
+          padding: 0 8px 0 36px;
+        }
+        .overview-card-close {
+          left: 3px;
+          width: 30px;
+          height: 30px;
+          opacity: 1;
+        }
+        #btn-files,
+        #btn-agent-chat {
+          width: 40px;
+          height: 40px;
+          border-radius: 11px;
+        }
+        #btn-agent-chat {
+          right: 4px;
+        }
+        #btn-files {
+          display: grid;
+          place-items: center;
+          margin-left: 4px;
+          background: transparent;
+          color: var(--md-sys-color-on-surface-variant);
+        }
+        #btn-files[aria-expanded="true"] {
+          color: var(--md-sys-color-on-secondary-container);
+          background: var(--md-sys-color-secondary-container);
+        }
+        #view-toolbar .tb-icon-btn {
+          width: 37px;
+          height: 38px;
+        }
+        #view-toolbar {
+          height: 38px;
+        }
+        #view-cube {
+          right: 8px;
+        }
+        #outliner-panel {
+          display: block;
+          transform: translateZ(0);
+          inset: 0 auto 0 0;
+          width: var(--files-width);
+          max-height: none;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          touch-action: pan-y;
+          padding: 22px 16px calc(22px + var(--cad-safe-bottom, 0px));
+          background: var(--md-sys-color-surface);
+          text-shadow: none;
+          pointer-events: auto;
+          z-index: 0;
+        }
+        body.start-page-mode #outliner-panel {
+          opacity: 1;
+        }
+        body.start-page-mode :is(#outliner-tree, #outliner-header) {
+          display: none;
+        }
+        #drawer-files {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          padding-bottom: 16px;
+          margin-bottom: 14px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        }
+        #drawer-files button {
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          padding: 0 10px;
+          height: 52px;
+          border-radius: 10px;
+          color: var(--md-sys-color-on-surface);
+          background: transparent;
+          text-align: left;
+        }
+        #drawer-files button:first-child {
+          color: var(--md-sys-color-primary);
+        }
+        #drawer-files button:active {
+          background: var(--outliner-row-hover);
+        }
+        #drawer-files .m3e-card-badge {
+          background: transparent;
+          color: inherit;
+          width: 22px;
+        }
+        #drawer-files .m3e-card-title {
+          font-size: 16px;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+          display: block;
+          color: inherit;
+        }
+        #outliner-header,
+        .outliner-row,
+        .tree-eye-btn {
+          height: 40px;
+        }
+        .tree-eye-btn {
+          width: 40px;
+        }
+        body.files-open #drawer-dismiss {
+          display: block;
+          position: fixed;
+          inset: 0 0 0 var(--files-width);
+          border: 0;
+          padding: 0;
+          background: transparent;
+          touch-action: pan-y;
+          z-index: 45;
+        }
+        body:not(.files-open, .chat-mode, .tab-overview-mode, .freeze-mode) .drawer-edge {
+          display: block;
+          position: fixed;
+          top: var(--drawer-top);
+          bottom: 0;
+          width: 20px;
+          z-index: 19;
+          touch-action: pan-y;
+        }
+        #files-edge {
+          left: 0;
+        }
+        #chat-edge {
+          right: 0;
+        }
+        body.start-page-mode #chat-edge {
+          display: none;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          body:not(.files-dragging) #viewer-stage {
+            transition:
+              transform 270ms cubic-bezier(0.22, 0.78, 0.22, 1),
+              border-radius 240ms;
+          }
         }
       }
-    </script>
+    </style>
   </head>
   <body class="start-page-mode">
-    <!-- Two-Row macOS Safari Tab Bar -->
-    <header id="safari-tabbar" data-tauri-drag-region aria-label="Project Tabs">
-      <div class="safari-window-row" data-tauri-drag-region>
-        <div class="tabbar-actions" role="group" aria-label="Tab Actions">
-          <button
-            id="btn-open-file"
-            class="tabbar-action-btn m3-tap"
-            type="button"
-            aria-label="Open File"
-            title="Open File… (⌘O)"
-          >
-            <span class="ms-icon" aria-hidden="true">folder_open</span>
-          </button>
-          <button
-            id="btn-new-tab"
-            class="tabbar-action-btn m3-tap"
-            type="button"
-            aria-label="New Tab"
-            title="New Tab (⌘T)"
-          >
-            <span class="ms-icon" aria-hidden="true">add</span>
-          </button>
-          <button
-            id="btn-tab-overview"
-            class="tabbar-action-btn m3-tap"
-            type="button"
-            aria-label="Show Tab Overview"
-            title="Tab Overview (⌘⇧\)"
-          >
-            <svg
-              viewBox="0 0 18 18"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.55"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+    <div id="viewer-stage">
+      <!-- Two-Row macOS Safari Tab Bar -->
+      <header id="safari-tabbar" data-tauri-drag-region aria-label="Project Tabs">
+        <button
+          id="mobile-settings"
+          class="tabbar-action-btn m3-tap"
+          type="button"
+          aria-label="Settings"
+        >
+          <span class="ms-icon" aria-hidden="true">settings</span>
+        </button>
+        <div class="safari-window-row" data-tauri-drag-region>
+          <div class="tabbar-actions" role="group" aria-label="Tab Actions">
+            <button
+              id="btn-open-file"
+              class="tabbar-action-btn m3-tap"
+              type="button"
+              aria-label="Open File"
+              title="Open File… (⌘O)"
             >
-              <path
-                d="M5.2 11.4H3.8A1.8 1.8 0 0 1 2 9.6V3.8A1.8 1.8 0 0 1 3.8 2h5.8a1.8 1.8 0 0 1 1.8 1.8v1.4"
-              />
-              <rect x="6.4" y="6.4" width="9.6" height="9.6" rx="2" />
-            </svg>
+              <span class="ms-icon" aria-hidden="true">folder_open</span>
+            </button>
+            <button
+              id="btn-new-tab"
+              class="tabbar-action-btn m3-tap"
+              type="button"
+              aria-label="New Tab"
+              title="New Tab (⌘T)"
+            >
+              <span class="ms-icon" aria-hidden="true">add</span>
+            </button>
+            <button
+              id="btn-tab-overview"
+              class="tabbar-action-btn m3-tap"
+              type="button"
+              aria-label="Show Tab Overview"
+              title="Tab Overview (⌘⇧\)"
+            >
+              <svg
+                viewBox="0 0 18 18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.55"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M5.2 11.4H3.8A1.8 1.8 0 0 1 2 9.6V3.8A1.8 1.8 0 0 1 3.8 2h5.8a1.8 1.8 0 0 1 1.8 1.8v1.4"
+                />
+                <rect x="6.4" y="6.4" width="9.6" height="9.6" rx="2" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <nav id="safari-tab-list" role="tablist"></nav>
+      </header>
+
+      <section id="tab-overview-layer" aria-label="Tab Overview">
+        <div class="tab-overview-topbar">
+          <label class="tab-search-pill">
+            <span class="ms-icon" aria-hidden="true">search</span>
+            <input
+              id="tab-overview-search"
+              type="search"
+              placeholder="Search Tabs"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </label>
+        </div>
+        <div id="tab-overview-grid"></div>
+      </section>
+
+      <!-- Ultra-Simple Start Page (active on Start Page tabs) -->
+      <section id="start-page-layer" aria-label="Start Page">
+        <div class="start-recent-wrap">
+          <h2 class="start-recent-heading">Recently Viewed</h2>
+          <div id="start-recent-grid" class="start-recent-grid"></div>
+        </div>
+      </section>
+      <input
+        id="cad-file-input"
+        type="file"
+        accept=".step,.stp,.plasticity,.x_t,.x_b,.iges,.igs,.sat"
+        multiple
+        hidden
+      />
+
+      <canvas id="canvas"></canvas>
+      <div id="overlay-layer"></div>
+
+      <!-- Freeze Capture Overlay -->
+      <div id="freeze-layer" aria-label="Frozen Screenshot Markup">
+        <canvas id="freeze-backdrop-canvas"></canvas>
+        <div id="freeze-frame-border"></div>
+      </div>
+      <canvas id="annot-canvas"></canvas>
+      <div id="shutter-flash"></div>
+
+      <!-- Top Bar (always visible in 3D view) -->
+      <svg id="view-cube" viewBox="-48 -48 96 96" aria-label="View cube" role="group">
+        <g id="cube-rear-axes"></g>
+        <foreignObject x="-32" y="-32" width="64" height="64" aria-hidden="true">
+          <canvas id="cube-image" style="display: block; width: 100%; height: 100%"></canvas>
+        </foreignObject>
+        <g
+          id="cube-faces"
+          fill="transparent"
+          stroke="#273858"
+          stroke-width=".85"
+          stroke-linejoin="round"
+        ></g>
+        <g id="cube-front-axes"></g>
+        <circle
+          id="cube-corner"
+          r="5"
+          fill="transparent"
+          role="button"
+          tabindex="0"
+          aria-label="Isometric view"
+          data-view="iso"
+        />
+      </svg>
+
+      <div id="top-bar-box" role="toolbar" aria-label="View Controls">
+        <button
+          id="btn-files"
+          class="m3-tap"
+          type="button"
+          aria-label="Files"
+          aria-controls="outliner-panel"
+          aria-expanded="false"
+        >
+          <span class="ms-icon" aria-hidden="true">folder_open</span>
+        </button>
+        <div id="view-toolbar" role="group" aria-label="Display Tools">
+          <button
+            id="btn-fit"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Fit"
+            title="Fit"
+          >
+            <span class="ms-icon" aria-hidden="true">fit_screen</span>
+          </button>
+          <button
+            id="btn-ortho"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Ortho"
+            title="Ortho"
+          >
+            <span class="ms-icon" aria-hidden="true">deployed_code</span>
+          </button>
+          <button
+            id="btn-ghost"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Ghost"
+            title="Ghost"
+          >
+            <span class="ms-icon" aria-hidden="true">opacity</span>
+          </button>
+          <button
+            id="btn-measure"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Measure"
+            title="Measure"
+          >
+            <span class="ms-icon" aria-hidden="true">straighten</span>
           </button>
         </div>
+
+        <button
+          id="btn-agent-chat"
+          class="m3-tap"
+          type="button"
+          aria-label="Toggle Chat"
+          aria-pressed="false"
+          title="Chat (⌘J)"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 3.1C5.97 3.1 2.7 5.95 2.7 9.48c0 1.88.93 3.57 2.42 4.74-.17 1.01-.61 1.98-1.15 2.58 1.24-.14 2.47-.63 3.39-1.26.82.22 1.71.34 2.64.34 4.03 0 7.3-2.85 7.3-6.4S14.03 3.1 10 3.1Z"
+            />
+          </svg>
+          <span id="chat-running-badge" aria-hidden="true"></span>
+        </button>
       </div>
-      <nav id="safari-tab-list" role="tablist"></nav>
-    </header>
 
-    <section id="tab-overview-layer" aria-label="Tab Overview">
-      <div class="tab-overview-topbar">
-        <label class="tab-search-pill">
-          <span class="ms-icon" aria-hidden="true">search</span>
-          <input
-            id="tab-overview-search"
-            type="search"
-            placeholder="Search Tabs"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </label>
+      <!-- Right Floating macOS-style Screenshot Stack (pure overlay, no sidebar container) -->
+      <div id="shot-stack" aria-label="Captured Screenshots"></div>
+
+      <!-- Bottom-Center Dock -->
+      <div id="bottom-dock" hidden>
+        <button
+          id="btn-camera"
+          class="m3-tap"
+          type="button"
+          aria-label="Capture Screenshot"
+          title="Capture & Annotate"
+        >
+          <span class="ms-icon" aria-hidden="true">photo_camera</span>
+        </button>
+
+        <div id="markup-toolbar" role="group" aria-label="Markup Tools">
+          <button
+            id="btn-pen"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Pen"
+            title="Pen"
+          >
+            <span class="ms-icon" aria-hidden="true">draw</span>
+          </button>
+          <button
+            id="btn-text"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Text"
+            title="Text message"
+          >
+            <span class="ms-icon" aria-hidden="true">title</span>
+          </button>
+          <div class="markup-divider"></div>
+          <button
+            id="btn-undo-stroke"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Undo Stroke"
+            title="Undo (Cmd+Z)"
+          >
+            <span class="ms-icon" aria-hidden="true">undo</span>
+          </button>
+          <button
+            id="btn-cancel-shot"
+            class="tb-icon-btn m3-tap"
+            type="button"
+            aria-label="Discard Capture"
+            title="Discard (Esc)"
+          >
+            <span class="ms-icon" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <button
+          id="btn-keep-shot"
+          class="m3-tap"
+          type="button"
+          aria-label="Keep Screenshot"
+          title="Keep"
+        >
+          <span class="ms-icon" aria-hidden="true">check</span>
+        </button>
+
+        <button id="send-btn" class="m3-tap" type="button" aria-label="Send" title="Send">
+          <span id="send-icon" class="ms-icon" aria-hidden="true">send</span>
+        </button>
       </div>
-      <div id="tab-overview-grid"></div>
-    </section>
 
-    <!-- Ultra-Simple Start Page (active on Start Page tabs) -->
-    <section id="start-page-layer" aria-label="Start Page">
-      <div class="start-recent-wrap">
-        <h2 class="start-recent-heading">Recently Viewed</h2>
-        <div id="start-recent-grid" class="start-recent-grid"></div>
-      </div>
-    </section>
-    <input
-      id="cad-file-input"
-      type="file"
-      accept=".step,.stp,.plasticity,.x_t,.x_b,.iges,.igs,.sat"
-      multiple
-      hidden
-    />
-
-    <canvas id="canvas"></canvas>
-    <div id="overlay-layer"></div>
-
-    <!-- Freeze Capture Overlay -->
-    <div id="freeze-layer" aria-label="Frozen Screenshot Markup">
-      <canvas id="freeze-backdrop-canvas"></canvas>
-      <div id="freeze-frame-border"></div>
-    </div>
-    <canvas id="annot-canvas"></canvas>
-    <div id="shutter-flash"></div>
-
-    <!-- Top Bar (always visible in 3D view) -->
-    <svg id="view-cube" viewBox="-48 -48 96 96" aria-label="View cube" role="group">
-      <g id="cube-rear-axes"></g>
-      <foreignObject x="-32" y="-32" width="64" height="64" aria-hidden="true">
-        <canvas id="cube-image" style="display: block; width: 100%; height: 100%"></canvas>
-      </foreignObject>
-      <g
-        id="cube-faces"
-        fill="transparent"
-        stroke="#273858"
-        stroke-width=".85"
-        stroke-linejoin="round"
-      ></g>
-      <g id="cube-front-axes"></g>
-      <circle
-        id="cube-corner"
-        r="5"
-        fill="transparent"
-        role="button"
-        tabindex="0"
-        aria-label="Isometric view"
-        data-view="iso"
+      <input
+        id="inline-text-editor"
+        type="text"
+        placeholder=""
+        autocomplete="off"
+        spellcheck="false"
       />
-    </svg>
-
-    <div id="top-bar-box" role="toolbar" aria-label="View Controls">
-      <div id="view-toolbar" role="group" aria-label="Display Tools">
-        <button id="btn-fit" class="tb-icon-btn m3-tap" type="button" aria-label="Fit" title="Fit">
-          <span class="ms-icon" aria-hidden="true">fit_screen</span>
-        </button>
-        <button
-          id="btn-ortho"
-          class="tb-icon-btn m3-tap"
-          type="button"
-          aria-label="Ortho"
-          title="Ortho"
-        >
-          <span class="ms-icon" aria-hidden="true">deployed_code</span>
-        </button>
-        <button
-          id="btn-ghost"
-          class="tb-icon-btn m3-tap"
-          type="button"
-          aria-label="Ghost"
-          title="Ghost"
-        >
-          <span class="ms-icon" aria-hidden="true">opacity</span>
-        </button>
-        <button
-          id="btn-measure"
-          class="tb-icon-btn m3-tap"
-          type="button"
-          aria-label="Measure"
-          title="Measure"
-        >
-          <span class="ms-icon" aria-hidden="true">straighten</span>
+      <div id="drop-ring"></div>
+    </div>
+    <div id="files-edge" class="drawer-edge" aria-hidden="true"></div>
+    <div id="chat-edge" class="drawer-edge" aria-hidden="true"></div>
+    <button type="button" id="drawer-dismiss" aria-label="Close sidebar"></button>
+    <aside id="outliner-panel" aria-label="Scene Objects">
+      <div id="files-header">
+        <img src="/apple-touch-icon.png" width="42" height="42" alt="p3cad" />
+        <strong>Files</strong>
+        <button id="files-close" type="button" class="tabbar-action-btn m3-tap" aria-label="Close">
+          <span class="ms-icon" aria-hidden="true">close</span>
         </button>
       </div>
-
-      <button
-        id="btn-agent-chat"
-        class="m3-tap"
-        type="button"
-        aria-label="Toggle Chat"
-        aria-pressed="false"
-        title="Chat (⌘J)"
-      >
-        <svg
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.85"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path
-            d="M10 3.1C5.97 3.1 2.7 5.95 2.7 9.48c0 1.88.93 3.57 2.42 4.74-.17 1.01-.61 1.98-1.15 2.58 1.24-.14 2.47-.63 3.39-1.26.82.22 1.71.34 2.64.34 4.03 0 7.3-2.85 7.3-6.4S14.03 3.1 10 3.1Z"
-          />
-        </svg>
-        <span id="chat-running-badge" aria-hidden="true"></span>
-      </button>
-    </div>
-
-    <!-- Plasticity-style Nested Outliner Panel (Multi-select + Hierarchy Visibility) -->
-    <aside id="outliner-panel" aria-label="Scene Objects">
+      <div id="drawer-files"></div>
       <div id="outliner-header">
         <button
           id="outliner-collapse-btn"
@@ -1716,80 +2107,14 @@
       <div id="outliner-tree" role="tree" aria-multiselectable="true"></div>
     </aside>
 
-    <!-- Right Floating macOS-style Screenshot Stack (pure overlay, no sidebar container) -->
-    <div id="shot-stack" aria-label="Captured Screenshots"></div>
-
-    <!-- Bottom-Center Dock -->
-    <div id="bottom-dock" hidden>
-      <button
-        id="btn-camera"
-        class="m3-tap"
-        type="button"
-        aria-label="Capture Screenshot"
-        title="Capture & Annotate"
-      >
-        <span class="ms-icon" aria-hidden="true">photo_camera</span>
-      </button>
-
-      <div id="markup-toolbar" role="group" aria-label="Markup Tools">
-        <button id="btn-pen" class="tb-icon-btn m3-tap" type="button" aria-label="Pen" title="Pen">
-          <span class="ms-icon" aria-hidden="true">draw</span>
-        </button>
-        <button
-          id="btn-text"
-          class="tb-icon-btn m3-tap"
-          type="button"
-          aria-label="Text"
-          title="Text message"
-        >
-          <span class="ms-icon" aria-hidden="true">title</span>
-        </button>
-        <div class="markup-divider"></div>
-        <button
-          id="btn-undo-stroke"
-          class="tb-icon-btn m3-tap"
-          type="button"
-          aria-label="Undo Stroke"
-          title="Undo (Cmd+Z)"
-        >
-          <span class="ms-icon" aria-hidden="true">undo</span>
-        </button>
-        <button
-          id="btn-cancel-shot"
-          class="tb-icon-btn m3-tap"
-          type="button"
-          aria-label="Discard Capture"
-          title="Discard (Esc)"
-        >
-          <span class="ms-icon" aria-hidden="true">close</span>
-        </button>
-      </div>
-
-      <button
-        id="btn-keep-shot"
-        class="m3-tap"
-        type="button"
-        aria-label="Keep Screenshot"
-        title="Keep"
-      >
-        <span class="ms-icon" aria-hidden="true">check</span>
-      </button>
-
-      <button id="send-btn" class="m3-tap" type="button" aria-label="Send" title="Send">
-        <span id="send-icon" class="ms-icon" aria-hidden="true">send</span>
-      </button>
-    </div>
-
-    <input
-      id="inline-text-editor"
-      type="text"
-      placeholder=""
-      autocomplete="off"
-      spellcheck="false"
-    />
-    <div id="drop-ring"></div>
-
     <script type="module">
+      import "@fontsource-variable/roboto-flex";
+      import { cadFetch } from "./src/cad/cadFetch";
+      import {
+        DEFAULT_PHONE_FRAME_LIMIT,
+        PHONE_DISPLAY_QUERY,
+        PHONE_FRAME_LIMITS,
+      } from "./src/cad/cadFrameRate";
       import * as THREE from "three";
       import { OrbitControls } from "three/addons/controls/OrbitControls.js";
       import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -1844,6 +2169,8 @@
       const btnMeasure = document.getElementById("btn-measure");
 
       const outlinerPanel = document.getElementById("outliner-panel");
+      const btnFiles = document.getElementById("btn-files");
+      const drawerFiles = document.getElementById("drawer-files");
       const outlinerCollapseBtn = document.getElementById("outliner-collapse-btn");
       const outlinerCollapseIcon = document.getElementById("outliner-collapse-icon");
       const outlinerTitle = document.getElementById("outliner-title");
@@ -1862,14 +2189,29 @@
       const inlineTextEditor = document.getElementById("inline-text-editor");
       const dropRing = document.getElementById("drop-ring");
 
+      // Safe-area insets belong to the top document, not the embedded viewport.
+      function syncSafeArea() {
+        const frame = window.frameElement;
+        if (!frame) return;
+        const bottom = window.parent.getComputedStyle(frame).getPropertyValue("--cad-safe-bottom");
+        document.documentElement.style.setProperty("--cad-safe-bottom", bottom || "0px");
+      }
+      syncSafeArea();
+
+      const phoneDisplay = window.matchMedia(PHONE_DISPLAY_QUERY);
+      let phoneFrameLimit = DEFAULT_PHONE_FRAME_LIMIT;
+      let nextFrameAt = 0;
+      const captureRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+      const viewportRatio = () => Math.min(captureRatio(), phoneDisplay.matches ? 1.5 : 2);
+
       // WebGL Renderer & Scene (alpha: true so floating thumbnail cards stay transparent)
       const renderer = new THREE.WebGLRenderer({
         canvas,
         antialias: true,
         alpha: true,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: !phoneDisplay.matches,
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(viewportRatio());
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setClearColor(0x000000, 0);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2977,7 +3319,7 @@
         if (hideRefs.length === 0 && unhideRefs.length === 0) return;
 
         liveVisMutationCount++;
-        fetch("/api/cad/plasticity/visibility", {
+        cadFetch("/api/cad/plasticity/visibility", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -3260,6 +3602,8 @@
       }
 
       function syncPartVisualStates() {
+        const tab = tabs.find((t) => t.id === activeTabId);
+        if (tab) tab.previewDirty = true;
         const hasSel = selectedPartIds.size > 0;
         for (const pCtx of partContexts) {
           const isSel = selectedPartIds.has(pCtx.partId);
@@ -3268,7 +3612,10 @@
           const translucent = effOpacity < 0.98;
 
           pCtx.translucent = translucent;
-          pCtx.bodyMat.transparent = translucent;
+          if (pCtx.bodyMat.transparent !== translucent) {
+            pCtx.bodyMat.transparent = translucent;
+            pCtx.bodyMat.needsUpdate = true;
+          }
           pCtx.bodyMat.opacity = translucent ? effOpacity : 1.0;
           pCtx.bodyMat.depthWrite = !translucent;
 
@@ -3283,7 +3630,6 @@
             pCtx.sharpMat.color.setHex(0x0d1515);
             pCtx.sharpMat.opacity = translucent ? 0.35 : 0.78;
           }
-          pCtx.bodyMat.needsUpdate = true;
         }
         btnGhost.classList.toggle("active", ghostEnabled);
         overlayDirty = true;
@@ -3349,9 +3695,7 @@
       const cubeHalf = 15;
       const cubeImage = document.getElementById("cube-image");
       const cubeSize = 64;
-      cubeImage.width = cubeImage.height = Math.round(cubeSize * renderer.getPixelRatio());
       const cubeContext = cubeImage.getContext("2d");
-      cubeContext.globalCompositeOperation = "copy";
       const cubeCamera = new THREE.OrthographicCamera(-32, 32, 32, -32, 1, 100);
       const cubeMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), makePartMaterial("#639aff"));
       cubeMesh.scale.setScalar(2 * cubeHalf);
@@ -3363,6 +3707,18 @@
       }
 
       function renderCubeImage() {
+        const size = Math.round(cubeSize * renderer.getPixelRatio());
+        // Pan and pinch do not need another WebGL-to-2D copy of the same orientation.
+        if (
+          phoneDisplay.matches &&
+          cubeImage.width === size &&
+          cubeCamera.quaternion.angleTo(activeCamera.quaternion) < 0.0001
+        )
+          return;
+        if (cubeImage.width !== size) {
+          cubeImage.width = cubeImage.height = size;
+          cubeContext.globalCompositeOperation = "copy";
+        }
         cubeCamera.quaternion.copy(activeCamera.quaternion);
         cubeCamera.position.set(0, 0, 50).applyQuaternion(cubeCamera.quaternion);
         // Render into a corner before the main pass clears the canvas. The SVG owns the hit targets.
@@ -3370,7 +3726,6 @@
         renderer.setScissor(0, 0, cubeSize, cubeSize);
         renderer.setScissorTest(true);
         renderer.render(scene, cubeCamera);
-        const size = cubeImage.width;
         cubeContext.drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
         renderer.setScissorTest(false);
         renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
@@ -3478,7 +3833,31 @@
         return "";
       }
 
-      function frameBounds(min, max, presetKey = null) {
+      function centerPortraitView(center, viewDir, distance, halfWidth, halfHeight, filterIds) {
+        // A 3D box can have a very different center from its silhouette on a narrow screen.
+        const basis = new THREE.Matrix4().lookAt(viewDir, new THREE.Vector3(), WORLD_UP);
+        const toView = basis.clone().transpose();
+        const bounds = new THREE.Box2();
+        const point = new THREE.Vector3();
+        const selected = filterIds && new Set(filterIds);
+        for (const part of partContexts) {
+          if (selected ? !selected.has(part.partId) : !part.visible) continue;
+          const positions = part.bodyMesh.geometry.getAttribute("position");
+          for (let i = 0; i < positions.count; i++) {
+            point.fromBufferAttribute(positions, i).sub(center).applyMatrix4(toView);
+            if (!isOrtho) point.multiplyScalar(distance / (distance - point.z));
+            bounds.expandByPoint(point);
+          }
+        }
+        if (bounds.isEmpty()) return distance;
+        const mid = bounds.getCenter(new THREE.Vector2());
+        center.add(point.set(mid.x, mid.y, 0).applyMatrix4(basis));
+        const size = bounds.getSize(new THREE.Vector2());
+        const scale = Math.max(1, size.x / (1.76 * halfWidth), size.y / (1.4 * halfHeight));
+        return distance * scale;
+      }
+
+      function frameBounds(min, max, presetKey = null, filterIds = null) {
         if (partContexts.length === 0) return;
         const center = min.clone().add(max).multiplyScalar(0.5);
         bboxDiag = Math.max(1e-2, min.distanceTo(max));
@@ -3501,7 +3880,19 @@
 
         const aspect = Math.max(0.1, window.innerWidth / Math.max(1, window.innerHeight));
         const halfFovRad = THREE.MathUtils.degToRad(perspCamera.fov * 0.5);
-        const dist = ((bboxDiag * 0.5) / Math.tan(halfFovRad)) * 1.42;
+        const initialHalfH = bboxDiag * 0.71;
+        const initialDist = initialHalfH / Math.tan(halfFovRad);
+        const dist =
+          aspect < 1 && btnFiles.offsetWidth
+            ? centerPortraitView(
+                center,
+                viewDir,
+                initialDist,
+                initialHalfH * aspect,
+                initialHalfH,
+                filterIds,
+              )
+            : initialDist;
         const near = Math.max(0.01, bboxDiag * 0.002);
         const far = Math.max(1000, bboxDiag * 40);
 
@@ -3539,7 +3930,7 @@
           tabs.find((t) => t.id === activeTabId)?.isLive
         ) {
           const originTab = activeTabId;
-          fetch("/api/cad/plasticity/viewport", {
+          cadFetch("/api/cad/plasticity/viewport", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -3564,7 +3955,7 @@
       function focusCameraOnPartIds(partIds) {
         if (!partIds || partIds.length === 0) return;
         const { min, max } = computeBoundsForParts(partIds);
-        frameBounds(min, max, null);
+        frameBounds(min, max, null, partIds);
       }
 
       function toggleOrthoMode() {
@@ -3761,7 +4152,7 @@
             const py = (tmpScreen.y - 16) * sy;
             const fontPx = Math.round(13 * sx);
             ctx.save();
-            ctx.font = `700 ${fontPx}px "Roboto Flex", sans-serif`;
+            ctx.font = `700 ${fontPx}px "Roboto Flex Variable", sans-serif`;
             const tw = ctx.measureText(text).width;
             const padX = 10 * sx;
             const bh = 24 * sy;
@@ -3806,7 +4197,7 @@
       // Camera Freeze Capture -> Markup -> macOS-style Right Floating Stack
       // =====================================================================
       function syncAnnotCanvasSize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = captureRatio();
         const w = Math.max(1, Math.round(window.innerWidth * dpr));
         const h = Math.max(1, Math.round(window.innerHeight * dpr));
         if (annotCanvas.width !== w || annotCanvas.height !== h) {
@@ -3850,7 +4241,7 @@
             const px = item.x * width;
             const py = item.y * height;
             const fontPx = Math.round(16 * scaleX);
-            ctx.font = `650 ${fontPx}px "Roboto Flex", -apple-system, BlinkMacSystemFont, sans-serif`;
+            ctx.font = `650 ${fontPx}px "Roboto Flex Variable", -apple-system, BlinkMacSystemFont, sans-serif`;
             const metrics = ctx.measureText(item.text);
             const padX = 10 * scaleX;
             const boxH = 28 * scaleY;
@@ -3892,6 +4283,18 @@
       }
 
       function captureCurrent3DSnapshotState() {
+        const ratio = renderer.getPixelRatio();
+        if (ratio === captureRatio()) return renderSnapshot();
+        try {
+          renderer.setPixelRatio(captureRatio());
+          return renderSnapshot();
+        } finally {
+          renderer.setPixelRatio(ratio);
+          requestRender();
+        }
+      }
+
+      function renderSnapshot() {
         renderer.render(scene, activeCamera);
         const w = canvas.width;
         const h = canvas.height;
@@ -3972,6 +4375,7 @@
       }
 
       function enterCameraFreeze() {
+        setFilesOpen(false);
         if (isFrozen || partContexts.length === 0) return;
         hovered = null;
         hoveredKey = "";
@@ -4051,34 +4455,82 @@
         requestRender();
       }
 
-      function composeAnnotatedFromSource(sourceCanvas, width, height, strokesList) {
+      function composeAnnotatedCanvas(sourceCanvas, width, height, strokesList) {
         const out = document.createElement("canvas");
         out.width = width;
         out.height = height;
         const ctx = out.getContext("2d");
         ctx.drawImage(sourceCanvas, 0, 0, width, height);
         paintAnnotationItems(ctx, strokesList, width, height);
-        return out.toDataURL("image/png");
+        return out;
       }
 
-      function finalizeDraftToQueue() {
+      function animateShotToChat(image) {
+        if (reduceMotion.matches) return;
+        const button = btnAgentChat.getBoundingClientRect();
+        const dx = button.left + button.width / 2 - window.innerWidth / 2;
+        const dy = toolbar.offsetTop + toolbar.offsetHeight / 2 - window.innerHeight / 2;
+        image.className = "shot-to-chat";
+        image.setAttribute("aria-hidden", "true");
+        viewerStage.appendChild(image);
+        const flight = image.animate(
+          [
+            { transform: "none", opacity: 1 },
+            { transform: "translateY(-2%) scale(0.76)", offset: 0.25 },
+            {
+              transform: `translate(${dx * 0.93}px, ${dy * 0.93}px) scale(0.12)`,
+              opacity: 1,
+              offset: 0.83,
+            },
+            { transform: `translate(${dx}px, ${dy}px) scale(0.025)`, opacity: 0 },
+          ],
+          { duration: 410, easing: "cubic-bezier(0.35, 0, 0.25, 1)" },
+        );
+        flight.onfinish = flight.oncancel = () => image.remove();
+        btnAgentChat
+          .querySelector("svg")
+          .animate(
+            [
+              { transform: "scale(1)" },
+              { transform: "scale(1.22)", color: "#80aeff", offset: 0.4 },
+              { transform: "scale(1)" },
+            ],
+            { delay: 320, duration: 210, easing: "ease-out" },
+          );
+      }
+
+      function encodeShot(image) {
+        return new Promise((resolve, reject) => {
+          image.toBlob((blob) => {
+            if (!blob) return reject(new Error("Unable to encode screenshot"));
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          }, "image/png");
+        });
+      }
+
+      function finalizeDraftToQueue(toChat = false) {
         if (!isFrozen || !activeDraftShot) return null;
         if (inlineTextEditor.classList.contains("open")) {
           commitInlineText();
         }
         const strokesCopy = JSON.parse(JSON.stringify(annotItems));
-        const annotatedDataUrl = composeAnnotatedFromSource(
+        const annotated = composeAnnotatedCanvas(
           activeDraftShot.baseImage,
           activeDraftShot.width,
           activeDraftShot.height,
           strokesCopy,
         );
-        const thumbDataUrl = composeAnnotatedFromSource(
-          activeDraftShot.transImage || activeDraftShot.baseImage,
-          activeDraftShot.width,
-          activeDraftShot.height,
-          strokesCopy,
-        );
+        const thumbDataUrl = toChat
+          ? null
+          : composeAnnotatedCanvas(
+              activeDraftShot.transImage || activeDraftShot.baseImage,
+              activeDraftShot.width,
+              activeDraftShot.height,
+              strokesCopy,
+            ).toDataURL("image/png");
         const textNotes = strokesCopy
           .filter((it) => it.tool === "text" && it.text)
           .map((it) => it.text);
@@ -4086,7 +4538,8 @@
 
         const finalized = {
           ...activeDraftShot,
-          annotatedDataUrl,
+          annotatedDataUrl: toChat ? null : annotated.toDataURL("image/png"),
+          pendingImage: toChat ? annotated : null,
           thumbDataUrl,
           strokes: strokesCopy,
           note,
@@ -4102,6 +4555,7 @@
         }
 
         exitFreezeWithoutSaving();
+        if (toChat) animateShotToChat(annotated);
         return finalized;
       }
 
@@ -4119,6 +4573,7 @@
         shotStackEl.innerHTML = "";
         for (let i = 0; i < queuedShots.length; ++i) {
           const shot = queuedShots[i];
+          if (shot.pendingImage) continue;
           const card = document.createElement("div");
           card.className = "shot-card" + (editingShotId === shot.id ? " editing-card" : "");
           card.dataset.shotId = shot.id;
@@ -4165,6 +4620,10 @@
       });
       btnCancelShot.addEventListener("click", exitFreezeWithoutSaving);
       function keepShot() {
+        if (window.parent !== window && btnFiles.offsetWidth) {
+          if (isFrozen) void handleSend(false);
+          return;
+        }
         if (!finalizeDraftToQueue()) return;
         if (window.parent !== window) handleSend(chatOpen);
       }
@@ -4399,6 +4858,10 @@
         } else if (ev.key === "Escape") {
           if (tabOverviewOpen) {
             setTabOverviewOpen(false);
+          } else if (document.body.classList.contains("files-open")) {
+            setFilesOpen(false);
+          } else if (chatOpen && btnFiles.offsetWidth) {
+            setAgentChatOpen(false);
           } else if (isFrozen) {
             exitFreezeWithoutSaving();
           } else if (measureEnabled) {
@@ -4437,19 +4900,21 @@
           commitInlineText();
         }
         if (isFrozen) {
-          finalizeDraftToQueue();
+          source.chatOpen = openChat;
+          chatOpen = openChat;
+          finalizeDraftToQueue(!openChat);
         }
 
         // Fallback: if user presses Send with 0 queued shots, snapshot the live 3D view directly
         let shotsToSend = [...queuedShots];
         if (shotsToSend.length === 0) {
           const snap = captureCurrent3DSnapshotState();
-          const annotatedDataUrl = composeAnnotatedFromSource(
+          const annotatedDataUrl = composeAnnotatedCanvas(
             snap.baseCanvas,
             snap.width,
             snap.height,
             [],
-          );
+          ).toDataURL("image/png");
           shotsToSend = [
             {
               ...snap,
@@ -4467,8 +4932,14 @@
         try {
           const savedResults = [];
           for (const shot of shotsToSend) {
+            if (shot.pendingImage) {
+              shot.annotatedDataUrl = await encodeShot(shot.pendingImage).catch(() =>
+                shot.pendingImage.toDataURL("image/png"),
+              );
+              shot.pendingImage = null;
+            }
             const activePartId = (shot.selectedParts && shot.selectedParts[0]) || partId;
-            const shotRes = await fetch("/api/cad/screenshots", {
+            const shotRes = await cadFetch("/api/cad/screenshots", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -4513,7 +4984,7 @@
 
           source.queuedShots = [];
           source.nextShotSeq = 1;
-          source.chatOpen = openChat;
+          if (openChat) source.chatOpen = true;
           if (source.id === activeTabId) {
             queuedShots = [];
             nextShotSeq = 1;
@@ -4523,6 +4994,7 @@
           }
           flashSendButton("sent", "check", 1400);
         } catch (_err) {
+          if (source.id === activeTabId) renderShotStack();
           flashSendButton("error", "error", 1600);
         } finally {
           isSending = false;
@@ -4687,14 +5159,14 @@
       let chatOpen = false;
       let cachedCatalog = { projects: [], suggested_files: [], live_available: false };
 
-      function captureCurrentViewportThumbnail() {
-        if (partContexts.length === 0) return "";
-        renderer.render(scene, activeCamera);
-        const tw = 640;
-        const th = 400;
-        const off = document.createElement("canvas");
-        off.width = tw;
-        off.height = th;
+      function copyViewportThumbnail(tab) {
+        const tw = phoneDisplay.matches ? 400 : 640;
+        const th = (tw * 5) / 8;
+        const off = tab.previewCanvas ?? document.createElement("canvas");
+        if (off.width !== tw) {
+          off.width = tw;
+          off.height = th;
+        }
         const ctx = off.getContext("2d");
         ctx.fillStyle = getViewportBgHex();
         ctx.fillRect(0, 0, tw, th);
@@ -4705,21 +5177,23 @@
         const dw = srcW * scale;
         const dh = srcH * scale;
         ctx.drawImage(canvas, (tw - dw) * 0.5, (th - dh) * 0.5, dw, dh);
-        return off.toDataURL("image/jpeg", 0.86);
+        tab.previewCanvas = off;
+        tab.previewDirty = false;
       }
 
       function ensureOffscreenTabThumbnail(tab) {
         if (
           !tab ||
           tab.kind !== "project" ||
-          tab.previewDataUrl ||
+          tab.previewCanvas ||
           !tab.partContexts ||
           tab.partContexts.length === 0
         ) {
           return;
         }
         if (tab.id === activeTabId) {
-          tab.previewDataUrl = captureCurrentViewportThumbnail();
+          renderer.render(scene, activeCamera);
+          copyViewportThumbnail(tab);
           return;
         }
         // Temporarily render unvisited background tab to offscreen thumbnail
@@ -4745,21 +5219,7 @@
           globalBboxMax.copy(savedMax);
         }
         renderer.render(scene, activeCamera);
-        const tw = 640,
-          th = 400;
-        const off = document.createElement("canvas");
-        off.width = tw;
-        off.height = th;
-        const ctx = off.getContext("2d");
-        ctx.fillStyle = getViewportBgHex();
-        ctx.fillRect(0, 0, tw, th);
-        const srcW = Math.max(1, canvas.width),
-          srcH = Math.max(1, canvas.height);
-        const scale = Math.max(tw / srcW, th / srcH);
-        const dw = srcW * scale,
-          dh = srcH * scale;
-        ctx.drawImage(canvas, (tw - dw) * 0.5, (th - dh) * 0.5, dw, dh);
-        tab.previewDataUrl = off.toDataURL("image/jpeg", 0.86);
+        copyViewportThumbnail(tab);
 
         modelGroup.clear();
         for (const ch of prevChildren) modelGroup.add(ch);
@@ -4829,12 +5289,10 @@
 
           const body = document.createElement("div");
           body.className = "overview-card-body";
-          if (tab.kind === "project" && tab.previewDataUrl) {
-            const img = document.createElement("img");
-            img.className = "overview-card-thumb";
-            img.src = tab.previewDataUrl;
-            img.alt = displayTitle;
-            body.appendChild(img);
+          if (tab.kind === "project" && tab.previewCanvas) {
+            tab.previewCanvas.className = "overview-card-thumb";
+            tab.previewCanvas.setAttribute("aria-hidden", "true");
+            body.appendChild(tab.previewCanvas);
           } else {
             const ph = document.createElement("div");
             ph.className = "overview-start-placeholder";
@@ -4879,10 +5337,12 @@
       function setTabOverviewOpen(nextOpen) {
         if (tabOverviewOpen === nextOpen) return;
         if (nextOpen) {
+          setFilesOpen(false);
           if (isFrozen) finalizeDraftToQueue();
           const cur = tabs.find((t) => t.id === activeTabId);
-          if (cur && cur.kind === "project" && partContexts.length > 0) {
-            cur.previewDataUrl = captureCurrentViewportThumbnail();
+          if (cur && partContexts.length && (!phoneDisplay.matches || cur.previewDirty)) {
+            renderer.render(scene, activeCamera);
+            copyViewportThumbnail(cur);
           }
         }
         tabOverviewOpen = nextOpen;
@@ -4996,7 +5456,8 @@
           nextShotSeq: 1,
           outlinerCollapsed: false,
           cameraSnap: null,
-          previewDataUrl: "",
+          previewCanvas: null,
+          previewDirty: true,
           // Strict 1-to-1 per-3D-space chat state
           closed: false,
           loadAbort: null,
@@ -5167,6 +5628,7 @@
       }
 
       function activateTab(tabId) {
+        setFilesOpen(false);
         const nextTab = tabs.find((t) => t.id === tabId);
         if (!nextTab) return;
 
@@ -5176,6 +5638,7 @@
         detachActivePartsWithoutDispose();
 
         activeTabId = nextTab.id;
+        if (prevTab !== nextTab) outlinerPanel.scrollTop = 0;
         renderTabBar();
 
         if (nextTab.kind === "start") {
@@ -5235,13 +5698,13 @@
           modelGroup.add(pCtx.group);
         }
 
+        recomputeTreeVisibility();
         if (nextTab.cameraSnap) {
           restoreCameraSnapshot(nextTab.cameraSnap);
         } else if (partContexts.length > 0) {
           applyCameraView("iso");
         }
 
-        recomputeTreeVisibility();
         updateMeasureLineGeometry();
         rebuildSelectedSubHighlights();
         syncPartVisualStates();
@@ -5323,8 +5786,7 @@
           .trim();
       }
 
-      function renderStartPageCards() {
-        startRecentGrid.innerHTML = "";
+      function getFileCards() {
         const cards = [];
 
         const projects = cachedCatalog.projects || [];
@@ -5355,31 +5817,39 @@
           });
         }
 
-        document.querySelector(".start-recent-heading").hidden = !cards.length;
-        if (!cards.length) cards.push({ type: "open", title: "Open File…", icon: "folder_open" });
-        const visibleCards = cards.slice(0, 8);
-        const colCount = Math.max(1, Math.min(4, visibleCards.length));
+        return [{ type: "open", title: "Open File…", icon: "folder_open" }, ...cards.slice(0, 8)];
+      }
+
+      function renderStartPageCards(visibleCards = getFileCards()) {
+        document.querySelector(".start-recent-heading").hidden = visibleCards.length === 1;
+        const colCount = Math.min(4, visibleCards.length);
         startRecentGrid.style.gridTemplateColumns =
           window.innerWidth <= 780
-            ? `repeat(${Math.min(2, colCount)}, minmax(146px, 168px))`
+            ? `repeat(${Math.min(2, colCount)}, minmax(0, 168px))`
             : `repeat(${colCount}, 168px)`;
 
-        for (const item of visibleCards) {
+        renderFileButtons(startRecentGrid, visibleCards);
+      }
+
+      function renderFileButtons(container, items) {
+        container.replaceChildren();
+        for (const item of items) {
           const card = document.createElement("button");
           card.type = "button";
-          card.className = "m3e-start-card m3-tap";
+          card.className = container === startRecentGrid ? "m3e-start-card m3-tap" : "m3-tap";
           card.innerHTML = `
           <div class="m3e-card-badge ${item.isLive ? "is-live" : ""}">
-            <span class="ms-icon">${item.icon}</span>
+            <span class="ms-icon" aria-hidden="true">${item.icon}</span>
           </div>
           <div class="m3e-card-title"></div>
         `;
           card.querySelector(".m3e-card-title").textContent = item.title;
 
           card.addEventListener("click", (ev) => {
+            setFilesOpen(false);
             const inBackground = ev.metaKey || ev.ctrlKey;
             if (item.type === "open") {
-              triggerOpenFileDialog();
+              triggerOpenFileDialog(card);
             } else if (item.type === "project") {
               openProjectInTab(item.projectId, item.version, {
                 documentId: item.documentId,
@@ -5395,19 +5865,22 @@
               });
             }
           });
-          startRecentGrid.appendChild(card);
+          container.appendChild(card);
         }
       }
 
       async function refreshStartPageCatalog(fast = true) {
         try {
-          const res = await fetch(`/api/cad/projects?include_legacy=1${fast ? "&fast=1" : ""}`);
+          const res = await cadFetch(`/api/cad/projects?include_legacy=1${fast ? "&fast=1" : ""}`);
           if (res.ok) {
             cachedCatalog = await res.json();
-            renderStartPageCards();
           }
         } catch (_err) {
-          renderStartPageCards();
+          // Keep the last catalog available when the bridge is offline.
+        } finally {
+          const cards = getFileCards();
+          renderStartPageCards(cards);
+          renderFileButtons(drawerFiles, cards);
         }
       }
 
@@ -5436,7 +5909,7 @@
         }
         const abortCtrl = new AbortController();
         tab.loadAbort = abortCtrl;
-        if (!silentReload) {
+        if (!silentReload && !tab.loading) {
           tab.loading = true;
           renderTabBar();
         }
@@ -5462,7 +5935,7 @@
               },
             ];
           } else {
-            const detailRes = await fetch(
+            const detailRes = await cadFetch(
               `/api/cad/projects/${encodeURIComponent(projectId)}/versions/${encodeURIComponent(resolvedVersion)}`,
               { signal: abortCtrl.signal },
             );
@@ -5495,9 +5968,18 @@
             }));
           }
 
+          const params =
+            projectId === LEGACY_PROJECT_ID
+              ? { model: resolvedVersion }
+              : { project_id: projectId, version: resolvedVersion };
+          const commentsRequest = cadFetch("/api/cad/comments?" + new URLSearchParams(params), {
+            signal: abortCtrl.signal,
+          })
+            .then(async (r) => (r.ok ? (await r.json()).comments || [] : []))
+            .catch(() => []);
           const meshes = await Promise.all(
             partSpecs.map(async (sp) => {
-              const r = await fetch(sp.meshUrl, { signal: abortCtrl.signal });
+              const r = await cadFetch(sp.meshUrl, { signal: abortCtrl.signal });
               if (!r.ok) throw new Error(await r.text());
               return r.json();
             }),
@@ -5593,6 +6075,8 @@
           tab.geometryFingerprint = resolvedGeomFp;
           tab.title = cleanCardDisplayTitle(docTitle);
           tab.docTitle = docTitle;
+          tab.previewCanvas = null;
+          tab.previewDirty = true;
           tab.partContexts = newContexts;
           tab.partById = newById;
           tab.sceneTreeRoots = localRoots;
@@ -5624,24 +6108,15 @@
             renderTabBar();
           }
           if (tabOverviewOpen) renderTabOverview();
-          try {
-            const params =
-              projectId === LEGACY_PROJECT_ID
-                ? { model: resolvedVersion }
-                : { project_id: projectId, version: resolvedVersion };
-            const response = await fetch("/api/cad/comments?" + new URLSearchParams(params), {
-              signal: abortCtrl.signal,
-            });
-            const loaded = response.ok ? (await response.json()).comments || [] : [];
-            if (!tab.closed && !abortCtrl.signal.aborted) {
-              tab.comments = loaded;
-              if (tab.id === activeTabId) {
-                comments = loaded;
-                overlayDirty = true;
-                requestRender();
-              }
+          const loaded = await commentsRequest;
+          if (!tab.closed && !abortCtrl.signal.aborted) {
+            tab.comments = loaded;
+            if (tab.id === activeTabId) {
+              comments = loaded;
+              overlayDirty = true;
+              requestRender();
             }
-          } catch (_err) {}
+          }
         } catch (err) {
           if (tab.closed || (err && err.name === "AbortError")) return;
           tab.loading = false;
@@ -5708,7 +6183,7 @@
         tab.geometryFingerprint = currentGeometryFingerprint;
         tab.sceneTreeRoots = sceneTreeRoots;
         tab.treeNodeById = treeNodeById;
-        tab.previewDataUrl = captureCurrentViewportThumbnail();
+        tab.previewDirty = true;
       }
 
       function liveReloadOptions() {
@@ -5724,12 +6199,12 @@
       async function readCadFile(source) {
         const res =
           typeof source === "string"
-            ? await fetch("/api/cad/open-path", {
+            ? await cadFetch("/api/cad/open-path", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ path: source }),
               })
-            : await fetch("/api/cad/upload?name=" + encodeURIComponent(source.name), {
+            : await cadFetch("/api/cad/upload?name=" + encodeURIComponent(source.name), {
                 method: "POST",
                 body: source,
               });
@@ -5778,7 +6253,7 @@
             known_revision: currentProjectId === "live" ? revision : "",
             known_geom_fp: currentGeometryFingerprint,
           });
-          const res = await fetch("/api/cad/live-sync?" + qs);
+          const res = await cadFetch("/api/cad/live-sync?" + qs);
           const data = res.ok ? await res.json() : null;
           if (!stillCurrent()) return;
           if (!data?.ok || data.connected === false) {
@@ -5847,6 +6322,7 @@
         }
         targetTab.title = initialTitle || projectId;
         targetTab.kind = "project";
+        targetTab.loading = true;
 
         if (activate) {
           activateTab(targetTab.id);
@@ -5914,8 +6390,8 @@
         });
       }
 
-      async function triggerOpenFileDialog() {
-        if (!reduceMotion.matches) {
+      async function triggerOpenFileDialog(trigger = btnOpenFile) {
+        if (trigger === btnOpenFile && !reduceMotion.matches) {
           btnOpenFile.animate(
             [{ scale: "1" }, { scale: ".85" }, { scale: "1.08" }, { scale: "1" }],
             { duration: 230 },
@@ -5981,10 +6457,20 @@
       function emitTabsToParent() {
         const tab = tabs.find((t) => t.id === activeTabId);
         const spaceKey = tab?.chatKey || "";
+        const mobile = btnFiles.offsetWidth > 0;
+        const cameraOnly = mobile && spaceKey && (!queuedShots.length || isSending);
+        bottomDock.classList.toggle("camera-only", Boolean(cameraOnly));
+        btnCamera.disabled = isSending;
         bottomDock.hidden =
-          window.parent !== window && !isFrozen && (isSending || !queuedShots.length);
+          window.parent !== window &&
+          !isFrozen &&
+          !cameraOnly &&
+          (isSending || !queuedShots.length);
         const showComposer = Boolean(
-          spaceKey && !tabOverviewOpen && !isFrozen && !queuedShots.length,
+          spaceKey &&
+          !tabOverviewOpen &&
+          !isFrozen &&
+          (!queuedShots.length || (mobile && isSending)),
         );
         const open = showComposer && tab.chatOpen;
         document.body.classList.toggle("chat-mode", open);
@@ -5994,9 +6480,11 @@
         postToParent({
           type: "p3cad:active",
           title: tab?.title || "",
+          startPageVisible: tab?.kind === "start" && !tabOverviewOpen,
           spaceKey,
           open,
-          docked: showComposer && !open && !isSending,
+          docked:
+            !open && (mobile ? Boolean(spaceKey && !tabOverviewOpen) : showComposer && !isSending),
           top: toolbar.offsetTop + toolbar.offsetHeight,
         });
       }
@@ -6011,9 +6499,10 @@
         const tab = tabs.find((t) => t.id === activeTabId);
         if (!tab?.chatKey || tab.chatOpen === open) return;
         if (open) {
+          setFilesOpen(false);
           if (isFrozen) finalizeDraftToQueue();
           if (tabOverviewOpen) setTabOverviewOpen(false);
-          if (queuedShots.length) {
+          if (queuedShots.length && !isSending) {
             handleSend();
             return;
           }
@@ -6028,6 +6517,84 @@
       }
 
       btnAgentChat.addEventListener("click", toggleAgentChat);
+      const viewerStage = document.getElementById("viewer-stage");
+      const dismissFiles = document.getElementById("drawer-dismiss");
+      const filesClose = document.getElementById("files-close");
+      document.getElementById("mobile-settings").addEventListener("click", () => {
+        postToParent({ type: "p3cad:open-settings" });
+      });
+      function filesOpen() {
+        return document.body.classList.contains("files-open");
+      }
+      // Keep the list rendered underneath the stage without exposing hidden buttons to focus.
+      function syncFilesPanel() {
+        const mobile = btnFiles.offsetWidth > 0;
+        if (!mobile) setFilesOpen(false);
+        outlinerPanel.inert = mobile && !filesOpen();
+      }
+      function setFilesOpen(open) {
+        if (open === filesOpen()) return;
+        if (open) setAgentChatOpen(false);
+        document.body.classList.toggle("files-open", open);
+        btnFiles.setAttribute("aria-expanded", String(open));
+        outlinerPanel.inert = !open;
+        viewerStage.inert = open;
+        if (open) filesClose.focus({ preventScroll: true });
+        else if (!isStartPageActive()) btnFiles.focus({ preventScroll: true });
+      }
+      btnFiles.addEventListener("click", () => setFilesOpen(true));
+      filesClose.addEventListener("click", () => setFilesOpen(false));
+      dismissFiles.addEventListener("click", () => setFilesOpen(false));
+
+      // Leave the canvas to OrbitControls. Only the edge strips start a drawer gesture.
+      let swipe = null;
+      for (const target of [
+        document.getElementById("files-edge"),
+        document.getElementById("chat-edge"),
+        outlinerPanel,
+        dismissFiles,
+      ]) {
+        target.addEventListener("pointerdown", (event) => {
+          if (!event.isPrimary || !btnFiles.offsetWidth || event.pointerType !== "touch") return;
+          swipe = {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            open: filesOpen(),
+            chat: target.id === "chat-edge",
+          };
+        });
+        target.addEventListener("pointermove", (event) => {
+          if (event.pointerId !== swipe?.id || swipe.chat) return;
+          const dx = event.clientX - swipe.x;
+          if (!swipe.width) {
+            if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(event.clientY - swipe.y)) return;
+            target.setPointerCapture(event.pointerId);
+            swipe.width = outlinerPanel.offsetWidth;
+            document.body.classList.add("files-dragging");
+          }
+          const offset = Math.max(0, Math.min(swipe.width, dx + (swipe.open ? swipe.width : 0)));
+          viewerStage.style.transform = `translate3d(${offset}px, 0, 0)`;
+        });
+        function finishSwipe(event) {
+          if (event.pointerId !== swipe?.id) return;
+          const { x, y, chat, open } = swipe;
+          swipe = null;
+          const dx = event.clientX - x;
+          if (
+            event.type === "pointerup" &&
+            Math.abs(dx) >= 36 &&
+            Math.abs(dx) >= Math.abs(event.clientY - y)
+          ) {
+            if (chat && dx < 0) setAgentChatOpen(true);
+            else if (!chat && open === filesOpen()) setFilesOpen(dx > 0);
+          }
+          document.body.classList.remove("files-dragging");
+          viewerStage.style.removeProperty("transform");
+        }
+        target.addEventListener("pointerup", finishSwipe);
+        target.addEventListener("pointercancel", finishSwipe);
+      }
       window.addEventListener("message", (ev) => {
         if (ev.origin !== window.location.origin || ev.source !== window.parent) return;
         const msg = ev.data;
@@ -6035,6 +6602,11 @@
           const current = tabs.find((t) => t.id === activeTabId);
           if (current?.chatKey !== msg.spaceKey) return;
           btnAgentChat.classList.toggle("is-running", msg.running);
+        } else if (
+          msg?.type === "p3cad:close-chat" &&
+          msg.spaceKey === tabs.find((t) => t.id === activeTabId)?.chatKey
+        ) {
+          setAgentChatOpen(false);
         } else if (msg?.type === "p3cad:capture" || msg?.type === "p3cad:open-chat") {
           const current = tabs.find((t) => t.id === activeTabId);
           if (
@@ -6047,6 +6619,12 @@
             return;
           if (msg.type === "p3cad:capture") enterCameraFreeze();
           else setAgentChatOpen(true);
+        } else if (
+          msg?.type === "p3cad:phone-frame-limit" &&
+          PHONE_FRAME_LIMITS.includes(msg.fps)
+        ) {
+          phoneFrameLimit = msg.fps;
+          nextFrameAt = 0;
         } else if (msg?.type === "p3cad:theme") {
           if (msg.theme === "light") document.documentElement.setAttribute("data-theme", "light");
           else document.documentElement.removeAttribute("data-theme");
@@ -6082,6 +6660,7 @@
         const reqModel = urlParams.get("model");
         const reqProject = urlParams.get("project") || urlParams.get("project_id");
         const reqVersion = urlParams.get("version") || "latest";
+        if (reqModel || reqProject) refreshStartPageCatalog();
 
         if (reqModel) {
           await openProjectInTab(LEGACY_PROJECT_ID, reqModel, {
@@ -6238,6 +6817,10 @@
       });
 
       window.addEventListener("resize", () => {
+        syncSafeArea();
+        syncFilesPanel();
+        if (isStartPageActive()) renderStartPageCards();
+        emitTabsToParent();
         const aspect = Math.max(0.1, window.innerWidth / Math.max(1, window.innerHeight));
         perspCamera.aspect = aspect;
         perspCamera.updateProjectionMatrix();
@@ -6248,6 +6831,7 @@
         orthoCamera.right = halfW;
         orthoCamera.updateProjectionMatrix();
 
+        if (renderer.getPixelRatio() !== viewportRatio()) renderer.setPixelRatio(viewportRatio());
         renderer.setSize(window.innerWidth, window.innerHeight);
         syncAnnotCanvasSize();
         cameraDirty = true;
@@ -6256,10 +6840,24 @@
         requestRender();
       });
 
-      function renderFrame() {
+      function renderFrame(now) {
         renderRafId = 0;
+        if (phoneDisplay.matches && phoneFrameLimit) {
+          // Keep the pending redraw and carry fractional intervals across display refreshes.
+          // Restart after idle instead of rendering a burst of missed frames.
+          if (now + 1 < nextFrameAt) {
+            requestRender();
+            return;
+          }
+          const interval = 1000 / phoneFrameLimit;
+          nextFrameAt = (now - nextFrameAt >= interval ? now : nextFrameAt) + interval;
+        }
         const moving = controls.update();
-        if (cameraDirty) updateViewCube();
+        const tab = tabs.find((t) => t.id === activeTabId);
+        if (cameraDirty) {
+          if (tab) tab.previewDirty = true;
+          updateViewCube();
+        }
         if (cameraDirty || overlayDirty) {
           rebuildOverlayDOM();
           cameraDirty = false;
@@ -6267,6 +6865,17 @@
         }
         renderer.render(scene, activeCamera);
         if (moving) requestRender();
+        else if (
+          phoneDisplay.matches &&
+          tab?.previewDirty &&
+          partContexts.length &&
+          !isPointerDown &&
+          !tabOverviewOpen &&
+          !isFrozen
+        ) {
+          // Reuse the settled frame, before WebGL discards its drawing buffer.
+          copyViewportThumbnail(tab);
+        }
       }
 
       function isTextSelectableNode(node) {
@@ -6303,6 +6912,7 @@
       });
 
       syncAnnotCanvasSize();
+      syncFilesPanel();
       renderShotStack();
       initInitialTabs();
       requestRender();

@@ -1,3 +1,4 @@
+import { cadFetch } from "./cadFetch";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -36,10 +37,13 @@ import {
   AlertDialogTitle,
 } from "../components/ui/alert-dialog";
 import { Button, InlineButton } from "../components/ui/button";
+import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
 import { useTheme } from "../hooks/useTheme";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentScope } from "../state/session";
+import { PHONE_FRAME_LIMITS } from "./cadFrameRate";
+import { useP3CadStore } from "./p3cadStore";
 
 const sections = [
   ["/settings/general", SlidersHorizontalIcon],
@@ -50,24 +54,31 @@ const sections = [
   ["/settings/connections", ServerIcon],
 ] as const;
 
-export function SettingsModeLink({ toT3 }: { toT3: boolean }) {
+export function SettingsModeLink({ toT3, inline = false }: { toT3: boolean; inline?: boolean }) {
   const gt = useGT();
   const navigate = useNavigate();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const label = `${toT3 ? "T3" : "p3cad"} ${gt`Settings`}`;
   const Icon = toT3 ? SettingsIcon : ArrowLeftIcon;
-  const className =
-    "flex h-9 w-full items-center justify-center gap-2.5 rounded-lg text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:justify-start md:px-3";
+  const className = inline
+    ? "flex min-h-12 w-full items-center gap-3 px-4 text-sm hover:bg-foreground/5"
+    : "flex h-9 w-full items-center justify-center gap-2.5 rounded-lg text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:justify-start md:px-3";
   const content = (
     <>
       <Icon className="size-4 shrink-0" />
-      <span className="truncate max-md:sr-only">{label}</span>
-      {toT3 && <ChevronRightIcon className="ms-auto size-3.5 opacity-60 max-md:hidden" />}
+      <span className={inline ? "truncate" : "truncate max-md:sr-only"}>{label}</span>
+      {toT3 && (
+        <ChevronRightIcon
+          className={
+            inline ? "ms-auto size-4 opacity-60" : "ms-auto size-3.5 opacity-60 max-md:hidden"
+          }
+        />
+      )}
     </>
   );
   return (
-    <div className="mt-auto shrink-0 border-t pt-2">
+    <div className={inline ? undefined : "mt-auto shrink-0 border-t pt-2"}>
       {toT3 ? (
         <>
           <button
@@ -178,9 +189,146 @@ export interface ImportStatus {
 }
 
 async function readImportStatus(signal?: AbortSignal) {
-  const response = await fetch("/api/cad-meta/t3-import", { signal: signal ?? null });
+  const response = await cadFetch("/api/cad-meta/t3-import", { signal: signal ?? null });
   if (!response.ok) throw new Error(response.statusText);
   return (await response.json()) as ImportStatus;
+}
+
+async function updateImportStatus(fromT3: boolean) {
+  const result = await cadFetch("/api/cad-meta/t3-import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      importProviders: fromT3,
+      importMcpServers: fromT3,
+      registerPlasticityMcp: true,
+    }),
+  });
+  if (!result.ok) throw new Error(result.statusText);
+  return readImportStatus();
+}
+
+function CadAppearance() {
+  const gt = useGT();
+  const { appearanceMode, setAppearanceMode } = useTheme();
+  const themes = [
+    ["system", MonitorIcon, gt`System`],
+    ["light", SunIcon, gt`Light`],
+    ["dark", MoonIcon, gt`Dark`],
+  ] as const;
+
+  return (
+    <SettingsSection title={gt`Appearance`} variant="plain">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        {themes.map(([mode, Icon, label]) => (
+          <button
+            type="button"
+            key={mode}
+            className="cad-theme-choice"
+            aria-pressed={appearanceMode === mode}
+            onClick={() => setAppearanceMode(mode)}
+          >
+            <span aria-hidden="true" className="cad-theme-preview" data-mode={mode}>
+              <span />
+            </span>
+            <span className="flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm">
+              <Icon className="size-4 max-sm:hidden" />
+              {label}
+            </span>
+          </button>
+        ))}
+      </div>
+    </SettingsSection>
+  );
+}
+
+const phoneSections = [
+  ["/settings/chat", MessageSquareIcon],
+  ["/settings/voice", MicIcon],
+] as const;
+
+export function CadPhoneSettingsTitle({ pathname }: { pathname: string }) {
+  const gt = useGT();
+  const m = useMessages();
+  const section = sections.find(([to]) => to === pathname);
+  const home = pathname === "/settings/general";
+  return (
+    <>
+      {home ? (
+        <img src="/apple-touch-icon.png" alt="" className="size-7 rounded-lg" />
+      ) : (
+        <Link
+          to="/settings/general"
+          replace
+          aria-label={gt`Back`}
+          className="-ms-2 flex size-11 items-center justify-center rounded-full active:bg-foreground/10"
+        >
+          <ArrowLeftIcon className="size-5" />
+        </Link>
+      )}
+      <h1 className="truncate text-base font-semibold">
+        {home || !section ? gt`Settings` : m(SETTINGS_NAV_LABELS[section[0]])}
+      </h1>
+    </>
+  );
+}
+
+export function CadPhoneSettings() {
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <SettingsPageContainer className="gap-6">
+      <CadAppearance />
+      <PhoneFrameRateSetting />
+      <nav
+        aria-label={gt`Settings sections`}
+        className="divide-y overflow-hidden rounded-2xl border bg-card"
+      >
+        {phoneSections.map(([to, Icon]) => (
+          <Link
+            key={to}
+            to={to}
+            replace
+            preload="render"
+            className="flex min-h-12 items-center gap-3 px-4 text-sm active:bg-foreground/5"
+          >
+            <Icon className="size-4 text-info-foreground" />
+            {m(SETTINGS_NAV_LABELS[to])}
+            <ChevronRightIcon className="ms-auto size-4 opacity-60" />
+          </Link>
+        ))}
+        <SettingsModeLink toT3 inline />
+      </nav>
+    </SettingsPageContainer>
+  );
+}
+
+function PhoneFrameRateSetting() {
+  const gt = useGT();
+  const limit = useP3CadStore((s) => s.phoneFrameLimit);
+  const setLimit = useP3CadStore((s) => s.setPhoneFrameLimit);
+  const title = gt`3D frame rate limit`;
+  return (
+    <SettingsSection title={title} variant="plain">
+      <ToggleGroup
+        aria-label={title}
+        variant="segmented"
+        fullWidth
+        size="lg"
+        value={[String(limit)]}
+        onValueChange={([value]) => {
+          const next = PHONE_FRAME_LIMITS.find((fps) => String(fps) === value);
+          if (next !== undefined) setLimit(next);
+        }}
+      >
+        {PHONE_FRAME_LIMITS.map((fps) => (
+          <Toggle key={fps} value={String(fps)}>
+            {fps === 0 ? gt`Off` : gt`${fps} fps`}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+    </SettingsSection>
+  );
 }
 
 export function CadGeneralSettings({
@@ -191,7 +339,6 @@ export function CadGeneralSettings({
   setStatus: (status: ImportStatus) => void;
 }) {
   const gt = useGT();
-  const { appearanceMode, setAppearanceMode } = useTheme();
   const canImport = useEnvironmentScope(usePrimaryEnvironmentId(), AuthOrchestrationOperateScope);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -211,58 +358,22 @@ export function CadGeneralSettings({
   const update = async (fromT3: boolean) => {
     setPending(true);
     setFailed(false);
-    try {
-      const result = await fetch("/api/cad-meta/t3-import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          importProviders: fromT3,
-          importMcpServers: fromT3,
-          registerPlasticityMcp: true,
-        }),
-      });
-      if (!result.ok) throw new Error(result.statusText);
-      setStatus(await readImportStatus());
-      if (fromT3) setImported(true);
-    } catch {
+    const next = await updateImportStatus(fromT3).catch(() => null);
+    setPending(false);
+    if (!next) {
       setFailed(true);
-    } finally {
-      setPending(false);
+      return;
     }
+    setStatus(next);
+    if (fromT3) setImported(true);
   };
   const ready =
     status?.currentMcpServers.includes("plasticity-codemode") &&
     status.currentMcpServers.includes("p3cad-viewer");
   const source = status?.t3Code;
-  const themes = [
-    ["system", MonitorIcon, gt`System`],
-    ["light", SunIcon, gt`Light`],
-    ["dark", MoonIcon, gt`Dark`],
-  ] as const;
-
   return (
     <SettingsPageContainer>
-      <SettingsSection title={gt`Appearance`} variant="plain">
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          {themes.map(([mode, Icon, label]) => (
-            <button
-              type="button"
-              key={mode}
-              className="cad-theme-choice"
-              aria-pressed={appearanceMode === mode}
-              onClick={() => setAppearanceMode(mode)}
-            >
-              <span aria-hidden="true" className="cad-theme-preview" data-mode={mode}>
-                <span />
-              </span>
-              <span className="flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm">
-                <Icon className="size-4 max-sm:hidden" />
-                {label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </SettingsSection>
+      <CadAppearance />
       <SettingsSection title={gt`Connections`}>
         <SettingsRow
           title={gt`Plasticity MCP`}

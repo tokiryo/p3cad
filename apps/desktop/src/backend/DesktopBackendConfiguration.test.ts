@@ -243,6 +243,19 @@ describe("DesktopBackendConfiguration", () => {
           environment.compileCachePath,
           environment.backendEntryPath,
         ]);
+        assert.equal(
+          environment.baseDir,
+          environment.path.join(environment.homeDirectory, ".p3cad"),
+        );
+        assert.equal(first.env.T3CODE_HOME, environment.baseDir);
+        assert.equal(
+          first.env.P3CAD_BRIDGE_PATH,
+          environment.path.join(environment.resourcesPath, "cad-bridge", "cad_server.py"),
+        );
+        assert.deepEqual(first.args.slice(3, 5), [
+          environment.path.join(environment.baseDir, "workspace"),
+          "--auto-bootstrap-project-from-cwd",
+        ]);
         assert.equal(first.entryPath, environment.backendEntryPath);
         assert.equal(first.cwd, environment.backendCwd);
         assert.equal(first.captureOutput, true);

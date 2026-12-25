@@ -86,6 +86,11 @@ export class CadBridgeService extends Context.Service<
       );
 
       const resolveScriptPath = Effect.gen(function* () {
+        // Python must read the real file outside Electron's app.asar.
+        const packagedScript = yield* Config.String("P3CAD_BRIDGE_PATH").pipe(
+          Effect.orElseSucceed(() => ""),
+        );
+        if (packagedScript) return packagedScript;
         const thisDir = path.dirname(NodeURL.fileURLToPath(import.meta.url));
         const candidates = [
           path.resolve(thisDir, "../../cad-bridge/cad_server.py"),
@@ -119,7 +124,7 @@ export class CadBridgeService extends Context.Service<
               .spawn(
                 ChildProcess.make(
                   pythonBin,
-                  [scriptPath, "--host", "127.0.0.1", "--port", "0", "--data-dir", dataDir],
+                  ["-B", scriptPath, "--host", "127.0.0.1", "--port", "0", "--data-dir", dataDir],
                   {
                     detached: false,
                     shell: false,
