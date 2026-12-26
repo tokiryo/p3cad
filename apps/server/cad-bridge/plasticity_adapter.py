@@ -1093,6 +1093,22 @@ class PlasticitySceneAdapter:
     def _cache_part_gz_path(self, version_key: str, part_id: str) -> Path:
         return self.cache_dir / version_key / f"{_safe_cache_token(part_id)}.v1.json.gz"
 
+    def _live_cache_entry(self, st: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        version = self._version_key_from_status(st)
+        identity = (st.get("documentId"), str(st.get("contentRevision") or ""))
+        for _ in range(2):
+            path = self._cache_manifest_path(version)
+            if not path.is_file():
+                return version, {}
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            if (manifest.get("document_id"), manifest.get("content_revision")) == identity:
+                # Earlier manifests could already contain meshes from a different revision.
+                return version, manifest if manifest.get("cache_schema") == 2 else {}
+            # Preserve the other document's explicit version and mesh URLs.
+            suffix = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:16]
+            version = f"{version}-{suffix}"
+        raise PlasticityMCPError("Live version key collision")
+
     def _geom_cache_paths(self, geom_hash: str) -> Tuple[Path, Path]:
         tok = _safe_cache_token(geom_hash)
         return (
@@ -1101,9 +1117,17 @@ class PlasticitySceneAdapter:
         )
 
     @staticmethod
-    def _compute_geom_hash(entry: Dict[str, Any]) -> str:
-        raw_sig = str(entry.get("geomSig") or f"{entry.get('bodyId')}:{entry.get('bodyKind')}")
-        return hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()[:24]
+    def _compute_geom_hash(entry: dict[str, Any], st: dict[str, Any]) -> str:
+        # The topology IDs and bounding box in geomSig can survive a change in coordinates.
+        key = [
+            st.get("documentId"),
+            st.get("contentRevision"),
+            None if st.get("contentRevision") else st.get("revision"),
+            entry["bodyId"],
+            entry.get("bodyKind"),
+            entry.get("geomSig"),
+        ]
+        return hashlib.sha256(json.dumps(key).encode("utf-8")).hexdigest()[:24]
 
     @staticmethod
     def _compute_scene_geometry_fingerprint(parts_meta: Sequence[Dict[str, Any]]) -> str:
@@ -1136,90 +1160,71 @@ class PlasticitySceneAdapter:
 
     def ensure_live_snapshot(self) -> Dict[str, Any]:
         """Fetch or reuse cached part catalog, scene tree & meshes for the open Plasticity document."""
-        st = self.client.status()
-        revision = str(st.get("revision") or "")
-        content_revision = str(st.get("contentRevision") or "")
-        version_key = self._version_key_from_status(st)
-        manifest_path = self._cache_manifest_path(version_key)
-
-        if manifest_path.is_file():
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            if manifest.get("revision") == revision and "scene_tree" in manifest:
-                if "geometry_fingerprint" not in manifest:
-                    manifest["geometry_fingerprint"] = self._compute_scene_geometry_fingerprint(
-                        manifest.get("parts") or []
-                    )
-                manifest["is_dirty"] = bool(st.get("isDirty", False))
-                manifest["file_path"] = st.get("filePath")
-                return manifest
+        def matches_status(result: dict[str, Any], status: dict[str, Any]) -> bool:
+            return all(
+                result.get(k, status.get(k)) == status.get(k)
+                for k in ("documentId", "revision", "contentRevision")
+            )
 
         with self._lock:
-            vdir = self.cache_dir / version_key
-            vdir.mkdir(parents=True, exist_ok=True)
+            for _ in range(3):
+                st = self.client.status()
+                revision = str(st.get("revision") or "")
+                content_revision = str(st.get("contentRevision") or "")
+                doc_id = st.get("documentId")
+                version_key, manifest = self._live_cache_entry(st)
+                manifest_path = self._cache_manifest_path(version_key)
+                if doc_id and revision and manifest.get("revision") == revision and "scene_tree" in manifest:
+                    manifest["is_dirty"] = bool(st.get("isDirty", False))
+                    manifest["file_path"] = st.get("filePath")
+                    return manifest
 
-            existing_manifest: Optional[Dict[str, Any]] = None
-            if manifest_path.is_file():
-                existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                if existing_manifest.get("revision") == revision and "scene_tree" in existing_manifest:
-                    if "geometry_fingerprint" not in existing_manifest:
-                        existing_manifest["geometry_fingerprint"] = self._compute_scene_geometry_fingerprint(
-                            existing_manifest.get("parts") or []
-                        )
-                    return existing_manifest
-
-            # Probe hierarchy, visibility, and lightweight per-body geometry signatures first
-            try:
                 reply = self._run_open_scene_probe(include_facets=False)
-            except PlasticityBusyError:
-                if existing_manifest and "scene_tree" in existing_manifest:
-                    return existing_manifest
-                latest_cached = sorted(
-                    self.cache_dir.glob("*/manifest.json"),
-                    key=lambda p: p.stat().st_mtime,
-                    reverse=True,
-                )
-                for cand in latest_cached:
-                    data = json.loads(cand.read_text(encoding="utf-8"))
-                    if "scene_tree" in data:
-                        return data
-                raise
+                if not matches_status(reply, st):
+                    continue
+                val = reply.get("value") or {}
+                scene_tree = val.get("sceneTree") or []
+                entries = val.get("entries") or []
+                hashes = {int(e["bodyId"]): self._compute_geom_hash(e, st) for e in entries}
+                missing_body_ids = [
+                    bid
+                    for bid, gh in hashes.items()
+                    if not doc_id
+                    or not (content_revision or revision)
+                    or not all(path.is_file() for path in self._geom_cache_paths(gh))
+                ]
+                faceted_by_id: dict[int, dict[str, Any]] = {}
+                if missing_body_ids:
+                    facet_reply = self._run_open_scene_probe(
+                        include_facets=True, facet_body_ids=missing_body_ids,
+                    )
+                    if not matches_status(facet_reply, st):
+                        continue
+                    fval = facet_reply.get("value") or {}
+                    if fval.get("entries") is not None:
+                        entries = fval["entries"]
+                        if hashes != {int(e["bodyId"]): self._compute_geom_hash(e, st) for e in entries}:
+                            continue
+                    scene_tree = fval.get("sceneTree", scene_tree)
+                    faceted_by_id = {int(b["bodyId"]): b for b in fval.get("bodies") or []}
+                    if not set(missing_body_ids).issubset(faceted_by_id):
+                        continue
+                # Preview replies may omit documentId and contentRevision. Verify both
+                # against a fresh status before publishing any files from this attempt.
+                after = self.client.status()
+                if all(after.get(k) == st.get(k) for k in ("documentId", "revision", "contentRevision")):
+                    break
+            else:
+                raise PlasticityBusyError("Plasticity scene changed during snapshot capture")
 
-            exec_rev = str(reply.get("revision") or revision)
-            val = reply.get("value") or {}
-            scene_tree = val.get("sceneTree") or []
-            entries = val.get("entries") or []
-
-            # Determine which bodies (if any) are not yet in the cross-revision geometry cache
-            missing_body_ids: List[int] = []
-            entry_geom_hashes: Dict[int, str] = {}
-            for entry in entries:
-                bid = int(entry["bodyId"])
-                gh = self._compute_geom_hash(entry)
-                entry_geom_hashes[bid] = gh
-                g_gz, g_meta = self._geom_cache_paths(gh)
-                if not (g_gz.is_file() and g_meta.is_file()):
-                    missing_body_ids.append(bid)
-
-            faceted_by_id: Dict[int, Dict[str, Any]] = {}
-            if missing_body_ids:
-                facet_reply = self._run_open_scene_probe(
-                    include_facets=True,
-                    facet_body_ids=missing_body_ids,
-                )
-                exec_rev = str(facet_reply.get("revision") or exec_rev)
-                fval = facet_reply.get("value") or {}
-                if fval.get("sceneTree") is not None:
-                    scene_tree = fval.get("sceneTree") or scene_tree
-                if fval.get("entries") is not None:
-                    entries = fval.get("entries") or entries
-                for raw_b in fval.get("bodies") or []:
-                    faceted_by_id[int(raw_b["bodyId"])] = raw_b
-
+            vdir = manifest_path.parent
+            vdir.mkdir(parents=True, exist_ok=True)
+            cached_hashes = {p["part_id"]: p.get("geom_hash") for p in manifest.get("parts", [])}
             parts_meta: List[Dict[str, Any]] = []
             for entry in entries:
                 bid = int(entry["bodyId"])
                 part_id = f"b{bid}"
-                gh = entry_geom_hashes.get(bid) or self._compute_geom_hash(entry)
+                gh = hashes[bid]
                 raw_name = str(entry.get("name") or f"Body {bid}").strip() or f"Body {bid}"
                 mat = entry.get("material") if isinstance(entry.get("material"), dict) else None
                 opacity = 1.0
@@ -1232,7 +1237,7 @@ class PlasticitySceneAdapter:
                 if bid in faceted_by_id:
                     mesh_dict = convert_raw_body_facet_to_viewer_mesh(
                         faceted_by_id[bid],
-                        revision=exec_rev,
+                        revision=revision,
                         content_revision=content_revision,
                     )
                     canonical = json.dumps(
@@ -1260,51 +1265,13 @@ class PlasticitySceneAdapter:
                     tmp_gm = self.geom_cache_dir / f".tmp.{os.getpid()}.{threading.get_ident()}.{gh}.meta.json"
                     tmp_gm.write_text(json.dumps(static_stats, ensure_ascii=False), encoding="utf-8")
                     tmp_gm.replace(g_meta)
-                elif g_gz.is_file() and g_meta.is_file():
-                    static_stats = json.loads(g_meta.read_text(encoding="utf-8"))
-                    if not dst_gz.is_file():
-                        # Rewrite revision/content_revision header lightly ONLY if needed?
-                        # Actually get_part_mesh_gz serves dst_gz directly; updating revision/content_revision
-                        # inside cached JSON keeps mesh.content_revision aligned with current manifest.
-                        mesh_dict = json.loads(gzip.decompress(g_gz.read_bytes()).decode("utf-8"))
-                        mesh_dict["revision"] = exec_rev
-                        mesh_dict["content_revision"] = content_revision
-                        gz_bytes = gzip.compress(
-                            json.dumps(mesh_dict, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
-                            compresslevel=6,
-                        )
-                        tmp_gz = vdir / f".tmp.{os.getpid()}.{threading.get_ident()}.{part_id}.gz"
-                        tmp_gz.write_bytes(gz_bytes)
-                        tmp_gz.replace(dst_gz)
                 else:
-                    # Fallback single-body facet fetch if geometry changed mid-probe
-                    single_reply = self._run_open_scene_probe(
-                        include_facets=True,
-                        facet_body_ids=[bid],
-                    )
-                    sbodies = (single_reply.get("value") or {}).get("bodies") or []
-                    if not sbodies:
-                        continue
-                    mesh_dict = convert_raw_body_facet_to_viewer_mesh(
-                        sbodies[0],
-                        revision=exec_rev,
-                        content_revision=content_revision,
-                    )
-                    gz_bytes = gzip.compress(
-                        json.dumps(mesh_dict, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
-                        compresslevel=6,
-                    )
-                    dst_gz.write_bytes(gz_bytes)
-                    static_stats = {
-                        "fault_count": mesh_dict["fault_count"],
-                        "fault_states": mesh_dict["fault_states"],
-                        "oracle_passed": mesh_dict["oracle_passed"],
-                        "bbox_min": mesh_dict["bbox_min"],
-                        "bbox_max": mesh_dict["bbox_max"],
-                        "face_count": mesh_dict["F"],
-                        "edge_count": mesh_dict["E"],
-                        "triangle_count": len(mesh_dict["indices"]) // 3,
-                    }
+                    static_stats = json.loads(g_meta.read_text(encoding="utf-8"))
+                    if cached_hashes.get(part_id) != gh or not dst_gz.is_file():
+                        # The shared mesh is already scoped to this document and content revision.
+                        tmp_gz = vdir / f".tmp.{os.getpid()}.{threading.get_ident()}.{part_id}.gz"
+                        shutil.copyfile(g_gz, tmp_gz)
+                        tmp_gz.replace(dst_gz)
 
                 parts_meta.append(
                     {
@@ -1331,13 +1298,14 @@ class PlasticitySceneAdapter:
             )
             geom_fp = self._compute_scene_geometry_fingerprint(parts_meta)
             manifest = {
+                "cache_schema": 2,
                 "project_id": self.LIVE_PROJECT_ID,
                 "title": doc_title,
                 "version": version_key,
                 "document_id": st.get("documentId"),
                 "file_path": st.get("filePath"),
                 "is_dirty": bool(st.get("isDirty", False)),
-                "revision": exec_rev,
+                "revision": revision,
                 "content_revision": content_revision,
                 "geometry_fingerprint": geom_fp,
                 "plasticity_display_units": st.get("units") or {},
@@ -1352,10 +1320,12 @@ class PlasticitySceneAdapter:
 
     def _source_changed(self, upload_id: str, source_path: str) -> bool:
         # Only check paths already opened through the bridge, never a path supplied by a poll.
-        if not source_path or not re.fullmatch(r"import:[0-9a-f]{16}", upload_id):
+        match = re.fullmatch(r"import:([0-9a-f]{16})(?::([0-9a-f]{16}))?", upload_id)
+        if not source_path or not match:
             return False
-        digest = upload_id.split(":")[1]
-        manifest = self.imports_dir / f"drop-{digest[:10]}" / "v1" / "manifest.json"
+        digest, source_id = match.groups()
+        project_id = f"drop-{digest}-{source_id}" if source_id else f"drop-{digest[:10]}"
+        manifest = self.imports_dir / project_id / "v1" / "manifest.json"
         try:
             cached = json.loads(manifest.read_text(encoding="utf-8"))
             if cached.get("source_path") != source_path or cached.get("document_id") != upload_id:
@@ -1395,7 +1365,7 @@ class PlasticitySceneAdapter:
                 try:
                     source = Path(path)
                     stat = source.stat()
-                    matches = upload_id == "import:" + _file_digest(source, stat.st_mtime_ns, stat.st_size)
+                    matches = upload_id.split(":")[1] == _file_digest(source, stat.st_mtime_ns, stat.st_size)
                 except OSError:
                     pass
             if not matches:
@@ -1532,20 +1502,46 @@ class PlasticitySceneAdapter:
         now_ts = time.time()
         effective_title = (display_title or "").strip() or Path(filename).name or safe_name
         digest = hashlib.sha256(payload).hexdigest()[:16]
-        project_id = f"drop-{digest[:10]}"
-        version_key = "v1"
-        pdir = self.imports_dir / project_id / version_key
-        manifest_path = pdir / "manifest.json"
-        if manifest_path.is_file():
-            cached = json.loads(manifest_path.read_text(encoding="utf-8"))
-            cached["opened_at"] = now_ts
-            if display_title:
-                cached["title"] = effective_title
-            if source_path:
-                cached["source_path"] = source_path
-            manifest_path.write_text(json.dumps(cached, ensure_ascii=False, indent=2), encoding="utf-8")
-            return cached
+        identity = f"path:{source_path}" if source_path else f"upload:{Path(filename).name}"
+        source_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
+        project_id = f"drop-{digest}-{source_id}"
+        mesh_dir = self.imports_dir / "_meshes" / digest
+        catalog = mesh_dir / "catalog.json"
+        with self._lock:
+            if catalog.is_file():
+                data = json.loads(catalog.read_text(encoding="utf-8"))
+            else:
+                data = self._import_meshes(safe_name, ext, payload, digest, mesh_dir)
+                tmp = mesh_dir / f".tmp.{os.getpid()}.{threading.get_ident()}.json"
+                tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                tmp.replace(catalog)
 
+            # Cegitsu returns one unnamed body. Its display label belongs to the file.
+            if data["backend"] == "cegitsu":
+                data["parts"][0]["label"] = effective_title
+                data["scene_tree"][0]["name"] = effective_title
+            manifest = {
+                **data,
+                "project_id": project_id,
+                "title": effective_title,
+                "version": "v1",
+                "document_id": f"import:{digest}:{source_id}",
+                "mesh_digest": digest,
+                "file_path": source_path or filename,
+                "source_path": source_path,
+                "opened_at": now_ts,
+                "is_dirty": False,
+            }
+            pdir = self.imports_dir / project_id / "v1"
+            pdir.mkdir(parents=True, exist_ok=True)
+            tmp = pdir / f".tmp.{os.getpid()}.{threading.get_ident()}.json"
+            tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(pdir / "manifest.json")
+            return manifest
+
+    def _import_meshes(
+        self, safe_name: str, ext: str, payload: bytes, digest: str, pdir: Path,
+    ) -> dict[str, Any]:
         with tempfile.TemporaryDirectory(prefix="plasticity_viewer_import_") as tdir:
             tmp_cad = Path(tdir) / safe_name
             tmp_cad.write_bytes(payload)
@@ -1628,7 +1624,7 @@ return {
                     raise
                 cegitsu_mesh = _cegitsu_step_mesh(tmp_cad)
                 revision = f"cegitsu:{digest}"
-                val = {"bodies": [{"bodyId": 1, "name": effective_title}]}
+                val = {"bodies": [{"bodyId": 1}]}
 
         content_revision = f"import:{digest}"
         raw_bodies = val.get("bodies") or []
@@ -1704,24 +1700,14 @@ return {
             if pm["part_id"] in eff_vis_by_part:
                 pm["visible"] = eff_vis_by_part[pm["part_id"]]
 
-        manifest = {
-            "project_id": project_id,
-            "title": effective_title,
-            "version": version_key,
-            "document_id": f"import:{digest}",
+        return {
             "backend": "cegitsu" if cegitsu_mesh is not None else "plasticity",
-            "file_path": source_path or filename,
-            "source_path": source_path,
-            "opened_at": now_ts,
-            "is_dirty": False,
             "revision": revision,
             "content_revision": content_revision,
             "units": {"length": "mm", "angle": "deg"},
             "scene_tree": scene_tree,
             "parts": parts_meta,
         }
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        return manifest
 
     @staticmethod
     def format_cad_path_title(p: Path) -> str:
@@ -1929,12 +1915,11 @@ return {
         if detail["project_id"] == self.LIVE_PROJECT_ID:
             gz_path = self._cache_part_gz_path(resolved_ver, chosen_part)
         else:
-            gz_path = (
-                self.imports_dir
-                / _safe_cache_token(detail["project_id"])
-                / "v1"
-                / f"{_safe_cache_token(chosen_part)}.v1.json.gz"
-            )
+            if detail.get("mesh_digest"):
+                mesh_dir = self.imports_dir / "_meshes" / _safe_cache_token(detail["mesh_digest"])
+            else:
+                mesh_dir = self.imports_dir / _safe_cache_token(detail["project_id"]) / "v1"
+            gz_path = mesh_dir / f"{_safe_cache_token(chosen_part)}.v1.json.gz"
         if not gz_path.is_file():
             raise FileNotFoundError(f"Mesh cache not found for part '{chosen_part}'")
         return gz_path.read_bytes()

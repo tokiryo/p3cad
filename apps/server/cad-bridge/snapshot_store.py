@@ -24,6 +24,7 @@ import subprocess
 import threading
 import urllib.request
 import uuid
+from collections import deque
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -401,6 +402,7 @@ class SnapshotStore:
         annotated_png: str,
         raw_png: Optional[str],
         plasticity_status: Dict[str, Any],
+        capture: dict[str, Any],
         loaded_revision: Optional[str],
         loaded_content_revision: Optional[str],
         project_id: Optional[str],
@@ -431,8 +433,8 @@ class SnapshotStore:
 
         live_rev = str(plasticity_status.get("revision") or "")
         live_crev = str(plasticity_status.get("contentRevision") or "")
-        eff_rev = (loaded_revision or "").strip() or live_rev
-        eff_crev = (loaded_content_revision or "").strip() or live_crev
+        eff_rev = loaded_revision or capture.get("revision") or ""
+        eff_crev = loaded_content_revision or capture.get("content_revision") or ""
 
         cam_clean = dict(camera) if isinstance(camera, dict) else {}
         visible_parts = cam_clean.get("visible_parts") if isinstance(cam_clean.get("visible_parts"), list) else []
@@ -483,15 +485,19 @@ class SnapshotStore:
             "selected_subfeatures": subs_clean,
             "units": {"length": "mm", "angle": "deg"},
             "plasticity": {
-                "document_id": plasticity_status.get("documentId"),
-                "file_path": plasticity_status.get("filePath"),
-                "is_dirty": bool(plasticity_status.get("isDirty", False)),
+                "document_id": capture.get("document_id"),
+                "file_path": capture.get("file_path"),
+                "is_dirty": capture.get("is_dirty"),
                 "revision": eff_rev,
                 "content_revision": eff_crev,
                 "live_revision_at_send": live_rev,
                 "live_content_revision_at_send": live_crev,
-                "content_revision_unchanged": (not loaded_content_revision) or (loaded_content_revision == live_crev),
-                "display_units": plasticity_status.get("units") or {},
+                "live_document_id_at_send": plasticity_status.get("documentId"),
+                "content_revision_unchanged": bool(
+                    capture.get("document_id") and capture["document_id"] == plasticity_status.get("documentId")
+                    and eff_crev and eff_crev == live_crev
+                ),
+                "display_units": capture.get("plasticity_display_units") or {},
             },
             "camera": cam_clean,
             "plasticity_capture_camera_m": camera_mm_to_plasticity_capture(cam_clean),
@@ -508,6 +514,31 @@ class SnapshotStore:
                 fh.write(json.dumps(meta, ensure_ascii=False) + "\n")
 
         return meta
+
+    def recent_screenshots(self, detail: dict[str, Any]) -> list[dict[str, Any]]:
+        if not detail.get("document_id") or not self.snapshots_index_file.is_file():
+            return []
+        recent = deque(maxlen=5)
+        with self._lock, self.snapshots_index_file.open(encoding="utf-8") as index:
+            for line in index:
+                try:
+                    shot = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(shot, dict) or not isinstance(shot.get("plasticity"), dict):
+                    continue
+                if any(shot.get(k) != detail.get(k) for k in ("project_id", "version")):
+                    continue
+                if any(
+                    shot["plasticity"].get(k) != detail.get(k)
+                    for k in ("document_id", "revision", "content_revision")
+                ):
+                    continue
+                recent.append({k: shot.get(k) for k in (
+                    "screenshot_id", "created_at", "annotated_png_path", "note", "strokes",
+                    "selected_parts", "selected_subfeatures",
+                )})
+        return list(reversed(recent))
 
     def get_snapshot_meta(self, screenshot_id: str) -> Optional[Dict[str, Any]]:
         sid = re.sub(r"[^A-Za-z0-9._-]+", "", (screenshot_id or "").strip())
