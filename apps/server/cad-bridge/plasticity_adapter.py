@@ -1520,12 +1520,14 @@ class PlasticitySceneAdapter:
         """Preview-import a dropped CAD file (`.step`, `.plasticity`, `.x_t`, etc.) with hierarchy intact."""
         if not payload:
             raise ValueError("Uploaded CAD file is empty")
-        safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename or "upload.step").name).strip("._")
-        if not safe_name:
-            safe_name = "upload.step"
-        ext = Path(safe_name).suffix.lower()
-        if ext not in {".step", ".stp", ".plasticity", ".x_t", ".x_b", ".iges", ".igs", ".sat"}:
-            safe_name += ".step"
+        basename = Path(filename or "upload.step")
+        ext = basename.suffix.lower()
+        if ext in {".step", ".stp", ".plasticity", ".x_t", ".x_b", ".iges", ".igs", ".sat"}:
+            stem, suffix = basename.stem, basename.suffix
+        else:
+            stem, suffix = basename.name, ".step"
+        safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._") or "upload"
+        safe_name = safe_stem + suffix
 
         now_ts = time.time()
         effective_title = (display_title or "").strip() or Path(filename).name or safe_name
