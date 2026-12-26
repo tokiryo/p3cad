@@ -100,9 +100,15 @@ class P3CadBridgeServer(ThreadingHTTPServer):
                 "inputSchema": {
                     "type": "object",
                     "properties": {
+                        "expected_revision": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Use the revision returned by viewer_get_space for the live project.",
+                        },
                         "hide_refs": {"type": "array", "items": {"type": ["integer", "string"]}},
                         "unhide_refs": {"type": "array", "items": {"type": ["integer", "string"]}},
                     },
+                    "required": ["expected_revision"],
                 },
             },
         ]
@@ -152,11 +158,15 @@ class P3CadBridgeServer(ThreadingHTTPServer):
             }
 
         if name == "viewer_set_visibility":
+            expected_revision = args.get("expected_revision")
+            if not isinstance(expected_revision, str) or not expected_revision.strip():
+                raise ValueError("A non-empty 'expected_revision' is required")
             hide_refs = args.get("hide_refs") if isinstance(args.get("hide_refs"), list) else []
             unhide_refs = args.get("unhide_refs") if isinstance(args.get("unhide_refs"), list) else []
             return self.adapter.set_plasticity_visibility(
                 hide_refs=hide_refs,
                 unhide_refs=unhide_refs,
+                expected_revision=expected_revision,
             )
 
         raise KeyError(f"Unknown tool: {name}")
