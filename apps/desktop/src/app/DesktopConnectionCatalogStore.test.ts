@@ -257,10 +257,11 @@ describe("DesktopConnectionCatalogStore", () => {
         prefix: "t3-desktop-connection-catalog-test-",
       });
       const key = yield* Ref.make("original-key");
-      const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore.pipe(
-        Effect.provide(layerFor(baseDir, true, key)),
-      );
-      const stateDir = path.join(baseDir, "userdata");
+      const { store, environment } = yield* Effect.all({
+        store: DesktopConnectionCatalogStore.DesktopConnectionCatalogStore,
+        environment: DesktopEnvironment.DesktopEnvironment,
+      }).pipe(Effect.provide(layerFor(baseDir, true, key)));
+      const { stateDir } = environment;
       const catalogPath = path.join(stateDir, "connection-catalog.json");
       assert.isTrue(yield* store.set('{"schemaVersion":1,"targets":[]}'));
       const original = yield* fileSystem.readFileString(catalogPath);
