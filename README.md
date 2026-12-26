@@ -6,9 +6,9 @@
 
 It can be hard to describe exactly which rib or boss you mean, or where two parts interfere. In p3cad, you can freeze the 3D view, circle the spot, and attach the image to your question. Open another part or STEP file in a new tab and the chat switches with it. Return to the first tab and pick up right where you left off.
 
-**[Download for Mac (Apple silicon DMG)](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.3/p3cad-0.1.0-beta.3-mac-arm64.dmg)** · [SHA-256](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.3/p3cad-0.1.0-beta.3-mac-arm64.dmg.sha256)
+**[Download for Mac (Apple silicon DMG)](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.4/p3cad-0.1.0-beta.4-mac-arm64.dmg)** · [SHA-256](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.4/p3cad-0.1.0-beta.4-mac-arm64.dmg.sha256)
 
-Apple silicon (M series) Macs running macOS 13 or later only · Beta 3 · **Not notarized by Apple**
+Apple silicon (M series) Macs running macOS 13 or later only · Beta 4 · **Not notarized by Apple**
 
 Open the DMG, drag **p3cad** to **Applications**, and launch it from there. Because this beta is not notarized by Apple (ad hoc signed), macOS may block the first launch since it cannot verify the developer. Only proceed if you trust the download, following [Apple's guidance](https://support.apple.com/en-us/102445).
 
@@ -25,7 +25,7 @@ You can also run p3cad from source on your Mac and open it in a browser instead 
 - **Network access**—chat connects to your chosen provider, and initial Cegitsu MCP setup downloads Cegitsu from GitHub.
 
 ```sh
-git clone --depth 1 --branch p3cad-v0.1.0-beta.3 https://github.com/tokiryo/p3cad.git
+git clone --depth 1 --branch p3cad-v0.1.0-beta.4 https://github.com/tokiryo/p3cad.git
 cd p3cad
 vp i
 vp run dev --home-dir "$HOME/.p3cad-dev" --no-seed

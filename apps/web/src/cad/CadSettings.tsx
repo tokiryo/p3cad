@@ -187,6 +187,7 @@ export interface ImportStatus {
   };
   currentMcpServers: string[];
   cegitsuEnabled: boolean | null;
+  cegitsuUpdateAvailable: boolean;
 }
 
 async function readImportStatus(signal?: AbortSignal) {
@@ -405,7 +406,8 @@ export function CadGeneralSettings({
         <SettingsRow
           title={gt`Cegitsu MCP`}
           description={
-            status?.cegitsuEnabled != null ? undefined : failed === "cegitsu" ? (
+            status?.cegitsuEnabled != null &&
+            !status.cegitsuUpdateAvailable ? undefined : failed === "cegitsu" ? (
               <span role="alert" className="text-destructive">
                 {gt`Setup failed. Check that uvx is installed and GitHub is reachable.`}
               </span>
@@ -414,7 +416,7 @@ export function CadGeneralSettings({
             )
           }
           control={
-            !status ? null : status.cegitsuEnabled ? (
+            !status ? null : status.cegitsuEnabled && !status.cegitsuUpdateAvailable ? (
               <span className="flex items-center gap-1.5 text-sm text-info-foreground">
                 <CheckIcon className="size-4" />
                 {gt`Registered`}
@@ -427,7 +429,11 @@ export function CadGeneralSettings({
                 disabled={pending !== null || !canSetupCegitsu}
                 onClick={() => void update("cegitsu")}
               >
-                {pending === "cegitsu" ? gt`Setting up…` : gt`Set up`}
+                {pending === "cegitsu"
+                  ? gt`Setting up…`
+                  : status.cegitsuUpdateAvailable
+                    ? gt`Update`
+                    : gt`Set up`}
               </Button>
             )
           }

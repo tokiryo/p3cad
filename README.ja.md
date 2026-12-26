@@ -6,9 +6,9 @@
 
 リブやボス、嵌合の干渉など言葉だけでは場所を伝えにくい形状でも、3Dビューを止めて丸で囲み質問に添えられます。別の部品やSTEPファイルを新しいタブで開けば会話もそのタブに切り替わり、元のタブに戻ればさっきの続きから再開できます。
 
-**[Mac用DMGをダウンロード（Appleシリコン）](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.3/p3cad-0.1.0-beta.3-mac-arm64.dmg)** · [SHA-256](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.3/p3cad-0.1.0-beta.3-mac-arm64.dmg.sha256)
+**[Mac用DMGをダウンロード（Appleシリコン）](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.4/p3cad-0.1.0-beta.4-mac-arm64.dmg)** · [SHA-256](https://github.com/tokiryo/p3cad/releases/download/p3cad-v0.1.0-beta.4/p3cad-0.1.0-beta.4-mac-arm64.dmg.sha256)
 
-Appleシリコン（Mシリーズ）搭載Mac・macOS 13以降のみ · Beta 3 · **Apple未公証**
+Appleシリコン（Mシリーズ）搭載Mac・macOS 13以降のみ · Beta 4 · **Apple未公証**
 
 DMGを開いて **p3cad** を **Applications**（アプリケーション）にドラッグしてから起動してください。Apple未公証のため、開発元を確認できず初回起動時にmacOSがアプリをブロックすることがあります。入手元を信頼できる場合のみ、[Appleの案内](https://support.apple.com/ja-jp/102445)を確認して開いてください。
 
@@ -25,7 +25,7 @@ DMGを使わず、手元のMacでソースから起動してブラウザで開�
 - **インターネット接続**（各プロバイダーとの通信や、Cegitsu MCPの初回セットアップに使います）。
 
 ```sh
-git clone --depth 1 --branch p3cad-v0.1.0-beta.3 https://github.com/tokiryo/p3cad.git
+git clone --depth 1 --branch p3cad-v0.1.0-beta.4 https://github.com/tokiryo/p3cad.git
 cd p3cad
 vp i
 vp run dev --home-dir "$HOME/.p3cad-dev" --no-seed

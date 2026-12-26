@@ -234,9 +234,16 @@ def _cegitsu_binary() -> Path:
         root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
         system = "linux"
     cache = Path(os.environ.get("CEGITSU_CACHE_DIR") or root / "cegitsu").expanduser()
-    tag = os.environ.get("CEGITSU_RELEASE_TAG") or "v0.1.0"
+    tag = os.environ.get("CEGITSU_RELEASE_TAG", "").strip()
     exe = "cegitsu.exe" if system == "windows" else "cegitsu"
-    return cache / "bin" / tag / f"{system}-{arch}" / exe
+    target = Path(f"{system}-{arch}") / exe
+    current = cache / "bin" / (tag or "v0.2.2") / target
+    # Beta 3 users can keep opening STEP offline until they choose Update.
+    if not tag and not current.is_file():
+        previous = cache / "bin" / "v0.1.0" / target
+        if previous.is_file():
+            return previous
+    return current
 
 
 def _cegitsu_step_mesh(source: Path) -> Dict[str, Any]:

@@ -57,9 +57,24 @@ const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonStrin
 const decodeMcpServerName = Schema.decodeUnknownSync(McpServerName);
 const decodeMcpServerConfig = Schema.decodeUnknownSync(McpServerConfig);
 const cegitsuKey = decodeMcpServerName("cegitsu");
-// Pin the SDK that verifies the native v0.1.0 release on first use.
+// Pin the SDK that verifies the native v0.2.2 release on first use.
 const cegitsuSource =
+  "git+https://github.com/tokiryo/cegitsu@91313d9327a3c2b63f68d0b6289784b686965428";
+const previousCegitsuSource =
   "git+https://github.com/tokiryo/cegitsu@e00182e777770461559aa9e46efa9c31a5a867ef";
+
+function canUpdateCegitsu(server: McpServerConfig | undefined): boolean {
+  if (!server?.enabled || server.transport.type !== "stdio") return false;
+  const { command, args, env } = server.transport;
+  return (
+    command === "uvx" &&
+    env.length === 0 &&
+    args.length === 3 &&
+    args[0] === "--from" &&
+    args[1] === previousCegitsuSource &&
+    args[2] === "cegitsu-mcp"
+  );
+}
 
 const configuredPlasticityMcpUrl = Config.String("P3CAD_PLASTICITY_MCP_URL").pipe(
   Config.withDefault(DEFAULT_PLASTICITY_MCP_URL),
@@ -232,6 +247,7 @@ const getT3ImportStatus = Effect.fn("CadHttpRoutes.getT3ImportStatus")(function*
     },
     currentMcpServers: Object.keys(current.mcpServers),
     cegitsuEnabled: current.mcpServers[cegitsuKey]?.enabled ?? null,
+    cegitsuUpdateAvailable: canUpdateCegitsu(current.mcpServers[cegitsuKey]),
     plasticityMcpUrl,
     viewerMcpUrl: bridgeInfo?.mcpUrl ?? null,
   });
@@ -242,7 +258,8 @@ const setupCegitsu = Effect.fn("CadHttpRoutes.setupCegitsu")(
     yield* authenticateMediaRequest(AuthSettingsWriteScope);
     const settings = yield* ServerSettingsService.ServerSettingsService;
     const current = yield* settings.getSettings;
-    if (current.mcpServers[cegitsuKey]) {
+    const existing = current.mcpServers[cegitsuKey];
+    if (existing && !canUpdateCegitsu(existing)) {
       return HttpServerResponse.jsonUnsafe({ ok: true });
     }
     const runner = yield* ProcessRunner.ProcessRunner;
@@ -278,7 +295,8 @@ const setupCegitsu = Effect.fn("CadHttpRoutes.setupCegitsu")(
           }),
         },
       },
-      (latest) => !latest.mcpServers[cegitsuKey],
+      (latest) =>
+        existing ? canUpdateCegitsu(latest.mcpServers[cegitsuKey]) : !latest.mcpServers[cegitsuKey],
     );
     return HttpServerResponse.jsonUnsafe({ ok: true });
   },
