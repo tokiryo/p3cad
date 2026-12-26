@@ -3319,7 +3319,7 @@
         if (hideRefs.length === 0 && unhideRefs.length === 0) return;
 
         liveVisMutationCount++;
-        cadFetch("/api/cad/plasticity/visibility", {
+        return cadFetch("/api/cad/plasticity/visibility", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -3329,13 +3329,14 @@
           }),
         })
           .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
           .then((data) => {
             if (!data?.ok) {
               targetTab.revision = "";
               if (targetTab.id === activeTabId) currentRevision = "";
               return;
             }
-            if (data.revision) {
+            if (data.revision && targetTab.revision) {
               if (targetTab.id === activeTabId) currentRevision = data.revision;
               targetTab.revision = data.revision;
             }
@@ -3344,7 +3345,6 @@
               targetTab.contentRevision = data.content_revision;
             }
           })
-          .catch(() => {})
           .finally(() => {
             liveVisMutationCount = Math.max(0, liveVisMutationCount - 1);
           });
@@ -4351,7 +4351,12 @@
           content_revision: currentContentRevision,
         }));
 
+        const tab = tabs.find((t) => t.id === activeTabId);
         return {
+          projectId: currentProjectId,
+          version: currentVersion,
+          documentId: tab?.documentId || tab?.uploadId,
+          filePath: tab?.sourcePath,
           width: w,
           height: h,
           rawDataUrl,
@@ -4894,7 +4899,6 @@
       async function handleSend(openChat = true) {
         const source = tabs.find((t) => t.id === activeTabId);
         if (isSending || !currentVersion || !source?.chatKey) return;
-        const { projectId, version, revision, contentRevision } = source;
         const partId = partContexts[0]?.partId || "main";
         if (inlineTextEditor.classList.contains("open")) {
           commitInlineText();
@@ -4938,6 +4942,7 @@
               );
               shot.pendingImage = null;
             }
+            const { projectId, version } = shot;
             const activePartId = (shot.selectedParts && shot.selectedParts[0]) || partId;
             const shotRes = await cadFetch("/api/cad/screenshots", {
               method: "POST",
@@ -4947,8 +4952,10 @@
                 version: projectId === LEGACY_PROJECT_ID ? "" : version,
                 model: projectId === LEGACY_PROJECT_ID ? version : "",
                 part_id: activePartId,
-                revision: shot.revision || revision,
-                content_revision: shot.contentRevision || contentRevision,
+                document_id: shot.documentId,
+                file_path: shot.filePath,
+                revision: shot.revision,
+                content_revision: shot.contentRevision,
                 selected_parts: shot.selectedParts || [],
                 selected_subfeature:
                   (shot.selectedSubfeatures && shot.selectedSubfeatures[0]) || null,

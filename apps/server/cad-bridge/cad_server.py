@@ -102,7 +102,13 @@ class P3CadBridgeServer(ThreadingHTTPServer):
                     "properties": {
                         "hide_refs": {"type": "array", "items": {"type": ["integer", "string"]}},
                         "unhide_refs": {"type": "array", "items": {"type": ["integer", "string"]}},
+                        "expected_revision": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Use the revision from viewer_get_space for the live document.",
+                        },
                     },
+                    "required": ["expected_revision"],
                 },
             },
         ]
@@ -134,6 +140,7 @@ class P3CadBridgeServer(ThreadingHTTPServer):
                 "parts": detail.get("parts") or [],
                 "scene_tree": detail.get("scene_tree") or [],
                 "comments": comments.get("comments") or [],
+                "screenshots": self.store.recent_screenshots(detail),
             }
 
         if name == "viewer_open_cad":
@@ -152,11 +159,15 @@ class P3CadBridgeServer(ThreadingHTTPServer):
             }
 
         if name == "viewer_set_visibility":
+            expected = args.get("expected_revision")
+            if not isinstance(expected, str) or not expected.strip():
+                raise ValueError("Pass expected_revision from viewer_get_space for the live document")
             hide_refs = args.get("hide_refs") if isinstance(args.get("hide_refs"), list) else []
             unhide_refs = args.get("unhide_refs") if isinstance(args.get("unhide_refs"), list) else []
             return self.adapter.set_plasticity_visibility(
                 hide_refs=hide_refs,
                 unhide_refs=unhide_refs,
+                expected_revision=expected,
             )
 
         raise KeyError(f"Unknown tool: {name}")
@@ -585,14 +596,41 @@ class P3CadBridgeHandler(BaseHTTPRequestHandler):
                 except PlasticityMCPError:
                     live_status = {}
 
+                project_id = str(req.get("project_id") or "").strip() or "live"
+                version = str(req.get("version") or "").strip()
+                revision = str(req.get("revision") or "").strip()
+                content_revision = str(req.get("content_revision") or "").strip()
+                document_id = req.get("document_id")
+                capture = {}
+                if version and version != "latest":
+                    try:
+                        detail = self.server.adapter.get_version_detail(project_id, version)
+                    except FileNotFoundError:
+                        pass
+                    else:
+                        if (
+                            detail.get("project_id") == project_id and detail.get("version") == version
+                            and (not document_id or document_id == detail.get("document_id"))
+                            and (not content_revision or content_revision == detail.get("content_revision"))
+                            and (not revision or revision == detail.get("revision"))
+                        ):
+                            capture = detail
+                if document_id:
+                    capture = {
+                        **capture,
+                        "document_id": document_id,
+                        "file_path": req.get("file_path") or capture.get("file_path"),
+                    }
+
                 saved = self.server.store.save_screenshot(
                     annotated_png=annotated_raw,
                     raw_png=raw_capture,
                     plasticity_status=live_status,
-                    loaded_revision=str(req.get("revision") or "").strip() or None,
-                    loaded_content_revision=str(req.get("content_revision") or "").strip() or None,
-                    project_id=str(req.get("project_id", "")).strip() or "live",
-                    version=str(req.get("version", "")).strip() or None,
+                    capture=capture,
+                    loaded_revision=revision or None,
+                    loaded_content_revision=content_revision or None,
+                    project_id=project_id,
+                    version=version or None,
                     part_id=str(req.get("part_id", "")).strip() or None,
                     note=str(req.get("note", "")).strip(),
                     camera=req.get("camera") if isinstance(req.get("camera"), dict) else None,
